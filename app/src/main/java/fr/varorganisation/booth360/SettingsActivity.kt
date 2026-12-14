@@ -31,9 +31,28 @@ class SettingsActivity : AppCompatActivity() {
         }
         col.addView(wifi)
 
+        col.addView(Ui.label(this, "Son pendant le tournage (entendu sur place)"))
+        val liveValues = listOf("video", "spotify", "aucun")
+        val liveNames = listOf(
+            "La musique choisie pour la vidéo",
+            "Spotify (ou autre lecteur) : lecture au début, pause à la fin",
+            "Aucun son"
+        )
+        val live = android.widget.RadioGroup(this)
+        liveNames.forEachIndexed { i, n ->
+            live.addView(android.widget.RadioButton(this).apply {
+                id = 1000 + i; text = n
+                isChecked = Store.liveSound(this@SettingsActivity) == liveValues[i]
+            })
+        }
+        col.addView(live)
+        col.addView(Ui.label(this, "Pour Spotify : lance une fois ta playlist téléchargée puis mets-la en pause avant d'ouvrir la borne.", 12f))
+
         col.addView(Ui.spacer(this))
         col.addView(Ui.button(this, "Enregistrer", primary = true) {
             Store.saveSettings(this, api.text.toString(), secret.text.toString(), gallery.text.toString(), wifi.isChecked)
+            val sel = live.checkedRadioButtonId - 1000
+            if (sel in liveValues.indices) Store.setLiveSound(this, liveValues[sel])
             Uploader.schedule(this)
             Toast.makeText(this, "Réglages enregistrés", Toast.LENGTH_SHORT).show()
             finish()
@@ -60,6 +79,6 @@ class SettingsActivity : AppCompatActivity() {
                 .setNeutralButton("Effacer") { _, _ -> Store.clearLog(this) }
                 .show()
         })
-        setContentView(scroll)
+        Ui.show(this, scroll)
     }
 }

@@ -150,7 +150,7 @@ class EventEditActivity : AppCompatActivity() {
                     .setNegativeButton("Annuler", null).show()
             })
         }
-        setContentView(scroll)
+        Ui.show(this, scroll)
     }
 
     private fun fileRow(col: android.widget.LinearLayout, field: String, label: String, mime: String) {

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Booth" parent="Theme.AppCompat.Light.DarkActionBar">
+    <style name="Theme.Booth" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">@color/vo_bleu</item>
         <item name="colorPrimaryDark">#1F5C91</item>
         <item name="colorAccent">@color/vo_turquoise</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 
     <style name="Theme.Booth.Fullscreen" parent="Theme.AppCompat.NoActionBar">

@@ -53,7 +53,7 @@ class MusicActivity : AppCompatActivity() {
                     }.show()
             })
         }
-        setContentView(scroll)
+        Ui.show(this, scroll)
     }
 
     private fun addTrack(uri: Uri) {

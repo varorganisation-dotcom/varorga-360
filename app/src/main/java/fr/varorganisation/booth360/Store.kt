@@ -226,6 +226,10 @@ object Store {
     /** Envoi uniquement en wifi (sinon wifi + 4G/5G). */
     fun wifiOnly(ctx: Context) = prefs(ctx).getBoolean("wifiOnly", false)
 
+    /** Son pendant le tournage : "video" (la musique de la vidéo), "spotify" (lecteur du téléphone), "aucun". */
+    fun liveSound(ctx: Context) = prefs(ctx).getString("liveSound", "video") ?: "video"
+    fun setLiveSound(ctx: Context, v: String) = prefs(ctx).edit().putString("liveSound", v).apply()
+
     fun saveSettings(ctx: Context, api: String, secret: String, gallery: String, wifiOnly: Boolean) {
         prefs(ctx).edit()
             .putString("apiUrl", api.trim())

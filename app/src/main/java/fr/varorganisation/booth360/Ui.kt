@@ -50,6 +50,41 @@ object Ui {
         return scroll to col
     }
 
+    /**
+     * Affiche l'écran : en-tête maison (titre + retour) et marges pour la barre d'état,
+     * la barre de navigation et le clavier (Android 15+ dessine l'appli bord à bord).
+     */
+    fun show(act: android.app.Activity, scroll: ScrollView, back: Boolean = true) {
+        val col = scroll.getChildAt(0) as LinearLayout
+        val t = act.title?.toString().orEmpty()
+        if (back && t.isNotBlank()) {
+            val head = TextView(act).apply {
+                text = "‹  $t"
+                textSize = 20f
+                setTextColor(Color.WHITE)
+                setTypeface(typeface, Typeface.BOLD)
+                val p = dp(act, 14); setPadding(p, p, p, p)
+                background = GradientDrawable().apply { setColor(BLEU); cornerRadius = dp(act, 10).toFloat() }
+                setOnClickListener { act.finish() }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { bottomMargin = dp(act, 8) }
+            }
+            col.addView(head, 0)
+        }
+        scroll.clipToPadding = false
+        scroll.isFillViewport = true
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                    androidx.core.view.WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        act.setContentView(scroll)
+    }
+
     fun title(ctx: Context, text: String) = TextView(ctx).apply {
         this.text = text
         textSize = 22f

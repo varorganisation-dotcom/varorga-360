@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         if (Store.apiUrl(this).isBlank()) {
             col.addView(Ui.label(this, "⚠ L'envoi vers le Drive n'est pas encore réglé (Réglages).", 13f))
         }
-        setContentView(scroll)
+        Ui.show(this, scroll, back = false)
     }
 
     private fun showEventQr(ev: EventConfig) {

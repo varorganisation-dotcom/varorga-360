@@ -47,7 +47,7 @@ class VideosActivity : AppCompatActivity() {
                 })
             }
         }
-        setContentView(scroll)
+        Ui.show(this, scroll)
     }
 
     private fun showVideo(v: VideoRecord) {

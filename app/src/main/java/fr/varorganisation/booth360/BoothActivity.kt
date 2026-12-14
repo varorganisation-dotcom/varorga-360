@@ -78,7 +78,7 @@ class BoothActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         main.removeCallbacksAndMessages(null)
-        if (state == State.RECORDING) camera?.stopRecording()
+        if (state == State.RECORDING) { stopLiveSound(); camera?.stopRecording() }
         camera?.close()
         camera = null
         if (state != State.PROCESSING && state != State.RESULT) state = State.STARTING
@@ -281,6 +281,7 @@ class BoothActivity : AppCompatActivity() {
         try {
             cam.startRecording(rush)
             Store.log(this, "Tournage démarré en ${cam.mode}")
+            startLiveSound()
         } catch (e: Exception) {
             takeFailed("Le tournage n'a pas pu démarrer : ${e.javaClass.simpleName} ${e.message}")
             return
@@ -302,6 +303,7 @@ class BoothActivity : AppCompatActivity() {
     private fun stopAndProcess(rush: File) {
         val cam = camera ?: return
         val fps = cam.mode?.fps ?: 30
+        stopLiveSound()
         val ok = cam.stopRecording()
         if (!ok || !rush.exists() || rush.length() < 1000) {
             takeFailed("Le fichier vidéo est vide ou illisible (taille ${rush.length()} octets).")
@@ -382,7 +384,40 @@ class BoothActivity : AppCompatActivity() {
         }
     }
 
+    private var livePlayer: android.media.MediaPlayer? = null
+
+    /** Son entendu sur place pendant le tournage (pas enregistré : la vidéo reçoit sa musique au montage). */
+    private fun startLiveSound() {
+        try {
+            when (Store.liveSound(this)) {
+                "video" -> currentMusicPath()?.let { p ->
+                    livePlayer = android.media.MediaPlayer().apply {
+                        setDataSource(p); isLooping = true; prepare(); start()
+                    }
+                }
+                "spotify" -> mediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+            }
+        } catch (e: Exception) {
+            Store.log(this, "Son du tournage impossible : ${e.message}")
+        }
+    }
+
+    private fun stopLiveSound() {
+        try {
+            livePlayer?.let { it.stop(); it.release() }
+            livePlayer = null
+            if (Store.liveSound(this) == "spotify") mediaKey(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+        } catch (_: Exception) { }
+    }
+
+    private fun mediaKey(code: Int) {
+        val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+    }
+
     override fun onDestroy() {
+        stopLiveSound()
         montage?.cancel()
         super.onDestroy()
     }

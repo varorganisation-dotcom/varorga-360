@@ -191,6 +191,9 @@ object Store {
 
     fun lastSync(ctx: Context) = prefs(ctx).getLong("lastSync", 0)
     fun setLastSync(ctx: Context, t: Long) = prefs(ctx).edit().putLong("lastSync", t).apply()
+    /** Résultat de la dernière synchronisation, affiché sur l'accueil. */
+    fun syncMessage(ctx: Context) = prefs(ctx).getString("syncMsg", "") ?: ""
+    fun setSyncMessage(ctx: Context, m: String) = prefs(ctx).edit().putString("syncMsg", m).apply()
 
     fun event(ctx: Context, id: String?) = events(ctx).firstOrNull { it.id == id }
 

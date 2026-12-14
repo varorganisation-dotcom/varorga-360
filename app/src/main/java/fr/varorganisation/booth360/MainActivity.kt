@@ -60,8 +60,8 @@ class MainActivity : AppCompatActivity() {
         col.addView(Ui.button(this, "Nouvel événement") {
             startActivity(Intent(this, EventEditActivity::class.java))
         })
-        if (events.size > 1) {
-            col.addView(Ui.button(this, "Changer d'événement") {
+        if (events.isNotEmpty()) {
+            col.addView(Ui.button(this, "Mes événements (${events.size})") {
                 val names = events.map { "${it.date}  ${it.name}" }.toTypedArray()
                 AlertDialog.Builder(this).setTitle("Événement actif")
                     .setItems(names) { _, i -> Store.setActiveEvent(this, events[i].id); render() }
@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                 render()
             }
         })
+        Store.syncMessage(this).takeIf { it.isNotBlank() }?.let { col.addView(Ui.label(this, "Dernière synchronisation : $it", 13f)) }
 
         val vids = Store.videos(this)
         val pending = vids.count { !it.uploaded }

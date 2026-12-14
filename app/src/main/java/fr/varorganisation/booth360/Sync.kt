@@ -34,6 +34,8 @@ object Sync {
             } finally {
                 running.set(false)
             }
+            val heure = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.FRANCE).format(java.util.Date())
+            Store.setSyncMessage(app, (if (res.first) "✔ " else "✖ Échec : ") + res.second + " ($heure)")
             main.post { onDone?.invoke(res.first, res.second) }
         }
     }
@@ -89,6 +91,7 @@ object Sync {
 
     /** Envoie un événement du téléphone (et ses images si elles ont changé). */
     private fun push(ctx: Context, ev: EventConfig) {
+        if (ev.updatedAt == 0L) ev.updatedAt = System.currentTimeMillis() // événement créé avant la synchronisation
         fun upload(field: String, path: String?): String? {
             val f = path?.let { File(it) }?.takeIf { it.exists() } ?: return null
             val data = Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)

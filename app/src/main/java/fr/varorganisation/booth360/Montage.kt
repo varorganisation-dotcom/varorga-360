@@ -75,7 +75,8 @@ class Montage(private val ctx: Context) {
         }
         val rushDurationUs = durationUs(rush)
         val clip = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
-            .setRemoveAudio(true)
+            // Pas de setRemoveAudio(true) : bug Media3 1.9.0 (blocage avec setSpeed, androidx/media#3006).
+            // Le rush n'a pas de piste son et la séquence est « vidéo seule ».
             .setSpeed(SpeedProfiles.provider(ev.profile, rushFps, rushDurationUs))
             .setEffects(Effects(emptyList(), clipEffects))
             .build()

@@ -514,7 +514,7 @@ class BoothActivity : AppCompatActivity() {
                 if (success) {
                     val rec = VideoRecord(videoId, ev.id, ev.name, ev.date, out.absolutePath, System.currentTimeMillis())
                     Store.saveVideo(this, rec)
-                    Uploader.schedule(this)
+                    Uploader.schedule(this, now = true)
                     showResult(rec)
                 } else {
                     Store.log(this, "Montage en échec : $err")

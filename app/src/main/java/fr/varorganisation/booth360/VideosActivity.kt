@@ -28,7 +28,7 @@ class VideosActivity : AppCompatActivity() {
         val pending = vids.count { !it.uploaded }
 
         col.addView(Ui.button(this, "Envoyer maintenant ($pending en attente)", primary = true) {
-            Uploader.schedule(this)
+            Uploader.schedule(this, now = true)
             Toast.makeText(this, "Envoi lancé dès que le réseau est disponible", Toast.LENGTH_LONG).show()
         })
         col.addView(Ui.button(this, "Actualiser") { render() })

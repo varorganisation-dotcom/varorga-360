@@ -27,13 +27,14 @@ import java.util.concurrent.TimeUnit
 object Uploader {
     private const val WORK = "upload-videos"
 
-    fun schedule(ctx: Context) {
+    /** now = true : relance tout de suite (nouvelle vidéo, bouton « Envoyer maintenant »), même si un envoi attendait. */
+    fun schedule(ctx: Context, now: Boolean = false) {
         val net = if (Store.wifiOnly(ctx)) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<UploadWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(net).build())
-            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setBackoffCriteria(androidx.work.BackoffPolicy.LINEAR, 20, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(ctx).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+        WorkManager.getInstance(ctx).enqueueUniqueWork(WORK, if (now) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, req)
     }
 
     /** Envoie une vidéo. Lève une exception en cas d'échec. */

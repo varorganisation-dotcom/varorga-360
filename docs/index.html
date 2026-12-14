@@ -23,7 +23,7 @@
   main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
   .seule { max-width: 420px; margin: 0 auto; }
   .cadre { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 14px; overflow: hidden; }
-  .cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .cadre iframe, .cadre video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
   .bouton { display: block; text-align: center; margin: 14px 0 0; padding: 14px; border-radius: 12px; background: var(--degrade); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.35); text-decoration: none; font-weight: 700; font-size: 17px; }
   .bouton.second { background: #fff; border: 1px solid var(--ligne); color: var(--bleu); text-shadow: none; font-weight: 500; }
   .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
@@ -52,6 +52,9 @@
   const titre = document.getElementById("titre");
 
   const lecteur = id => `https://drive.google.com/file/d/${id}/preview`;
+  // Lecture directe du fichier (immédiate) ; si le navigateur refuse, lecteur Google Drive en secours.
+  const video = (id, auto) => `<video src="${telecharger(id)}" controls playsinline preload="metadata" ${auto ? "autoplay muted loop" : ""}
+      onerror="this.outerHTML='<iframe src=&quot;${lecteur(id)}&quot; allow=&quot;autoplay&quot; allowfullscreen></iframe>'"></video>`;
   const telecharger = id => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
 
   function message(html) { zone.innerHTML = `<div class="message">${html}</div>`; }
@@ -63,7 +66,7 @@
 
   async function uneVideo() {
     const d = await api({ e: ev, v: vid });
-    if (d.event) titre.textContent = d.event;
+    if (d.event) titre.textContent = d.event.replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
     if (!d.ready) {
       message(`<div class="attente"></div>Votre vidéo est en route.<br>Elle apparaîtra ici automatiquement dans quelques minutes.<br><br>Gardez cette page ouverte ou revenez plus tard avec le même lien.`);
       setTimeout(uneVideo, 20000);
@@ -72,7 +75,7 @@
     const id = d.video.fileId;
     zone.innerHTML = `
       <div class="seule">
-        <div class="cadre"><iframe src="${lecteur(id)}" allow="autoplay" allowfullscreen></iframe></div>
+        <div class="cadre">${video(id, true)}</div>
         <a class="bouton" href="${telecharger(id)}">Télécharger ma vidéo</a>
         <a class="bouton second" href="?e=${encodeURIComponent(ev)}">Voir toutes les vidéos de l'événement</a>
       </div>`;
@@ -81,11 +84,11 @@
   async function galerie() {
     const d = await api({ e: ev });
     if (!d.event) { message("Cette galerie n'existe pas ou n'a pas encore de vidéo."); return; }
-    titre.textContent = d.event;
+    titre.textContent = d.event.replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
     if (!d.videos.length) { message("Aucune vidéo pour l'instant. Revenez un peu plus tard."); return; }
     zone.innerHTML = `<div class="grille">${d.videos.map(v => `
       <div>
-        <div class="cadre"><iframe src="${lecteur(v.fileId)}" loading="lazy" allowfullscreen></iframe></div>
+        <div class="cadre">${video(v.fileId, false)}</div>
         <a href="${telecharger(v.fileId)}">Télécharger</a>
       </div>`).join("")}</div>`;
   }

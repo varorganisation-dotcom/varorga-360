@@ -104,7 +104,7 @@ class SettingsActivity : AppCompatActivity() {
             Store.saveSettings(this, api.text.toString(), secret.text.toString(), gallery.text.toString(), wifi.isChecked)
             val sel = live.checkedRadioButtonId - 1000
             if (sel in liveValues.indices) Store.setLiveSound(this, liveValues[sel])
-            Uploader.schedule(this)
+            Uploader.schedule(this, now = true)
             Toast.makeText(this, "Réglages enregistrés", Toast.LENGTH_SHORT).show()
             finish()
         })

@@ -58,9 +58,12 @@ class SettingsActivity : AppCompatActivity() {
 
         // Qualité de la vidéo
         col.addView(Ui.title(this, "Qualité de la vidéo"))
-        val qValues = listOf("standard", "haute")
+        col.addView(Ui.label(this, "Poids maximum d'une vidéo : la qualité s'adapte à la durée. Tourne la même scène avec chaque réglage pour comparer.", 13f))
+        val qValues = listOf("1mo", "2mo", "standard", "haute")
         val quality = radios(qValues, listOf(
-            "4 Mo maximum : la qualité s'adapte à la durée (conseillé)",
+            "1 Mo : très rapide à télécharger, image très compressée (540p)",
+            "2 Mo : rapide, image correcte sur téléphone (540p à 720p)",
+            "4 Mo : bien net (720p), conseillé",
             "Qualité maximale : environ 20 Mo, long à télécharger"), Store.quality(this), 4000)
         col.addView(quality)
 

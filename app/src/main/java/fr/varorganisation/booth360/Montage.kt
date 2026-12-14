@@ -58,21 +58,31 @@ class Montage(private val ctx: Context) {
     private var W = 1080
     private var H = 1920
     private var bitrate = 5_000_000
+    private var audioBitrate = 128_000
+    private var maxBytes = 4_000_000L
 
     /**
      * Règle le débit pour que la vidéo tienne sous la limite (4 Mo par défaut).
      * Sous 3 Mbit/s, on passe en 720 x 1280 : l'image reste plus nette qu'en 1080 trop compressé.
      */
     private fun sizeFor(ev: EventConfig, opts: RenderOptions, rushFps: Int, hasMusic: Boolean, factor: Double) {
-        if (Store.quality(ctx) == "haute") { W = 1080; H = 1920; bitrate = 10_000_000; return }
+        val q = Store.quality(ctx)
+        if (q == "haute") { W = 1080; H = 1920; bitrate = 10_000_000; audioBitrate = 128_000; return }
+        maxBytes = when (q) { "1mo" -> 1_000_000L; "2mo" -> 2_000_000L; else -> 4_000_000L }
+        audioBitrate = if (maxBytes <= 2_000_000L) 64_000 else 128_000
         var sec = Timeline.outputSec(opts.blocks, rushFps).toDouble()
         if (opts.boomerang) sec += BOOMERANG_FRAMES / 30.0
         if (ev.introPath != null) sec += ev.introMs / 1000.0
         if (ev.outroPath != null) sec += ev.outroMs / 1000.0
-        val audio = if (hasMusic) 140_000 else 0
-        val budgetBits = MAX_BYTES * 8 * 0.85 * factor    // marge : l'encodeur dépasse parfois sa consigne
-        bitrate = ((budgetBits / sec.coerceAtLeast(3.0)) - audio).toInt().coerceIn(600_000, 5_000_000)
-        if (bitrate < 3_000_000) { W = 720; H = 1280 } else { W = 1080; H = 1920 }
+        val audio = if (hasMusic) audioBitrate + 10_000 else 0
+        val budgetBits = maxBytes * 8 * 0.85 * factor    // marge : l'encodeur dépasse parfois sa consigne
+        bitrate = ((budgetBits / sec.coerceAtLeast(3.0)) - audio).toInt().coerceIn(200_000, 5_000_000)
+        // Moins de débit = image plus petite, sinon elle se remplit de pavés
+        when {
+            bitrate < 1_200_000 -> { W = 540; H = 960 }
+            bitrate < 3_000_000 -> { W = 720; H = 1280 }
+            else -> { W = 1080; H = 1920 }
+        }
         Store.log(ctx, "Vidéo prévue : ${"%.1f".format(sec)} s, ${W}x$H, ${bitrate / 1000} kbit/s")
     }
 
@@ -90,9 +100,9 @@ class Montage(private val ctx: Context) {
         sizeFor(ev, opts, rushFps, hasMusic, 1.0)
         runOnce(ev, opts, rush, rushFps, musicPath, out, onProgress) { ok, err ->
             // Trop lourde malgré tout : on recommence une fois avec un débit plus bas.
-            if (ok && Store.quality(ctx) != "haute" && out.length() > MAX_BYTES && !cancelled) {
+            if (ok && Store.quality(ctx) != "haute" && out.length() > maxBytes && !cancelled) {
                 Store.log(ctx, "Vidéo trop lourde (${out.length() / 1024} Ko), nouvelle compression")
-                sizeFor(ev, opts, rushFps, hasMusic, MAX_BYTES.toDouble() / out.length() * 0.9)
+                sizeFor(ev, opts, rushFps, hasMusic, maxBytes.toDouble() / out.length() * 0.9)
                 runOnce(ev, opts, rush, rushFps, musicPath, out, onProgress, onDone)
             } else onDone(ok, err)
         }
@@ -282,7 +292,8 @@ class Montage(private val ctx: Context) {
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(ctx)
-                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build())
+                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).setiFrameIntervalSeconds(2f).build())
+                    .setRequestedAudioEncoderSettings(androidx.media3.transformer.AudioEncoderSettings.Builder().setBitrate(audioBitrate).build())
                     .build()
             )
             .addListener(object : Transformer.Listener {
@@ -344,7 +355,6 @@ class Montage(private val ctx: Context) {
     }
 
     companion object {
-        const val MAX_BYTES = 4_000_000L  // demande de David : 4 Mo maximum
         const val FRAME_MS = 34L          // une image à 30 i/s
         const val BOOMERANG_FRAMES = 75   // 2,5 s rembobinées
     }

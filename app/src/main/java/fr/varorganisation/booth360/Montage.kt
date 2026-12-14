@@ -54,13 +54,60 @@ class Montage(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var cancelled = false
 
-    // Taille et débit selon la qualité choisie dans les réglages
-    private val q = Store.quality(ctx)
-    private val W = if (q == "legere") 720 else 1080
-    private val H = if (q == "legere") 1280 else 1920
-    private val bitrate = when (q) { "haute" -> 10_000_000; "legere" -> 2_500_000; else -> 5_000_000 }
+    // Taille et débit : calculés pour chaque vidéo (limite de poids, voir sizeFor)
+    private var W = 1080
+    private var H = 1920
+    private var bitrate = 5_000_000
+
+    /**
+     * Règle le débit pour que la vidéo tienne sous la limite (4 Mo par défaut).
+     * Sous 3 Mbit/s, on passe en 720 x 1280 : l'image reste plus nette qu'en 1080 trop compressé.
+     */
+    private fun sizeFor(ev: EventConfig, opts: RenderOptions, rushFps: Int, hasMusic: Boolean, factor: Double) {
+        if (Store.quality(ctx) == "haute") { W = 1080; H = 1920; bitrate = 10_000_000; return }
+        var sec = Timeline.outputSec(opts.blocks, rushFps).toDouble()
+        if (opts.boomerang) sec += BOOMERANG_FRAMES / 30.0
+        if (ev.introPath != null) sec += ev.introMs / 1000.0
+        if (ev.outroPath != null) sec += ev.outroMs / 1000.0
+        val audio = if (hasMusic) 140_000 else 0
+        val budgetBits = MAX_BYTES * 8 * 0.85 * factor    // marge : l'encodeur dépasse parfois sa consigne
+        bitrate = ((budgetBits / sec.coerceAtLeast(3.0)) - audio).toInt().coerceIn(600_000, 5_000_000)
+        if (bitrate < 3_000_000) { W = 720; H = 1280 } else { W = 1080; H = 1920 }
+        Store.log(ctx, "Vidéo prévue : ${"%.1f".format(sec)} s, ${W}x$H, ${bitrate / 1000} kbit/s")
+    }
 
     fun run(
+        ev: EventConfig,
+        opts: RenderOptions,
+        rush: File,
+        rushFps: Int,
+        musicPath: String?,
+        out: File,
+        onProgress: (Int) -> Unit,
+        onDone: (Boolean, String?) -> Unit,
+    ) {
+        val hasMusic = musicPath != null && File(musicPath).exists()
+        sizeFor(ev, opts, rushFps, hasMusic, 1.0)
+        runOnce(ev, opts, rush, rushFps, musicPath, out, onProgress) { ok, err ->
+            // Trop lourde malgré tout : on recommence une fois avec un débit plus bas.
+            if (ok && Store.quality(ctx) != "haute" && out.length() > MAX_BYTES && !cancelled) {
+                Store.log(ctx, "Vidéo trop lourde (${out.length() / 1024} Ko), nouvelle compression")
+                sizeFor(ev, opts, rushFps, hasMusic, MAX_BYTES.toDouble() / out.length() * 0.9)
+                runOnce(ev, opts, rush, rushFps, musicPath, out, onProgress, onDone)
+            } else onDone(ok, err)
+        }
+    }
+
+    private fun runOnce(
+        ev: EventConfig,
+        opts: RenderOptions,
+        rush: File,
+        rushFps: Int,
+        musicPath: String?,
+        out: File,
+        onProgress: (Int) -> Unit,
+        onDone: (Boolean, String?) -> Unit,
+    ) {
         ev: EventConfig,
         opts: RenderOptions,
         rush: File,
@@ -306,6 +353,7 @@ class Montage(private val ctx: Context) {
     }
 
     companion object {
+        const val MAX_BYTES = 4_000_000L  // demande de David : 4 Mo maximum
         const val FRAME_MS = 34L          // une image à 30 i/s
         const val BOOMERANG_FRAMES = 75   // 2,5 s rembobinées
     }

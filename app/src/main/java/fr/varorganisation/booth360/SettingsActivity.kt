@@ -58,11 +58,10 @@ class SettingsActivity : AppCompatActivity() {
 
         // Qualité de la vidéo
         col.addView(Ui.title(this, "Qualité de la vidéo"))
-        val qValues = listOf("standard", "legere", "haute")
+        val qValues = listOf("standard", "haute")
         val quality = radios(qValues, listOf(
-            "Standard : belle image, environ 11 Mo pour 18 s (conseillé)",
-            "Légère : téléchargement rapide, environ 6 Mo (720p)",
-            "Haute : qualité maximale, environ 22 Mo"), Store.quality(this), 4000)
+            "4 Mo maximum : la qualité s'adapte à la durée (conseillé)",
+            "Qualité maximale : environ 20 Mo, long à télécharger"), Store.quality(this), 4000)
         col.addView(quality)
 
         // Partage avec les invités

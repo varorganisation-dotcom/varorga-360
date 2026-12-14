@@ -303,7 +303,7 @@ object Store {
     fun setLiveSound(ctx: Context, v: String) = prefs(ctx).edit().putString("liveSound", v).apply()
 
     /** Qualité de la vidéo finale : "haute", "standard" (défaut) ou "legere". */
-    fun quality(ctx: Context) = prefs(ctx).getString("quality", "standard") ?: "standard"
+    fun quality(ctx: Context) = prefs(ctx).getString("quality", "2mo") ?: "2mo"
     fun setQuality(ctx: Context, q: String) = prefs(ctx).edit().putString("quality", q).apply()
 
     /** Code de verrouillage de la borne (vide = pas de verrouillage). */

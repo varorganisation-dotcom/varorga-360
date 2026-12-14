@@ -62,8 +62,8 @@ class SettingsActivity : AppCompatActivity() {
         val qValues = listOf("1mo", "2mo", "standard", "haute")
         val quality = radios(qValues, listOf(
             "1 Mo : très rapide à télécharger, image très compressée (540p)",
-            "2 Mo : rapide, image correcte sur téléphone (540p à 720p)",
-            "4 Mo : bien net (720p), conseillé",
+            "2 Mo : rapide, image correcte sur téléphone (conseillé)",
+            "4 Mo : bien net (720p)",
             "Qualité maximale : environ 20 Mo, long à télécharger"), Store.quality(this), 4000)
         col.addView(quality)
 
@@ -99,7 +99,7 @@ class SettingsActivity : AppCompatActivity() {
 
         col.addView(Ui.spacer(this))
         col.addView(Ui.button(this, "Enregistrer", primary = true) {
-            Store.setQuality(this, qValues.getOrElse(quality.checkedRadioButtonId - 4000) { "standard" })
+            Store.setQuality(this, qValues.getOrElse(quality.checkedRadioButtonId - 4000) { "2mo" })
             Store.saveBoothSettings(this, lock.text.toString(),
                 shareValues.getOrElse(share.checkedRadioButtonId - 2000) { "auto" },
                 wifiValues.getOrElse(wifiMode.checkedRadioButtonId - 3000) { "auto" },

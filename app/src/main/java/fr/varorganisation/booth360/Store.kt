@@ -255,10 +255,12 @@ object Store {
         prefs(ctx).edit().putLong("hsBrokenVersion", if (v) appVersion(ctx) else -1).apply()
 
     // ---------- Réglages généraux ----------
+    /** Serveur Drive (Apps Script de var.organisation, déployé le 14/12/2026). Le code secret, lui, se tape dans l'appli. */
+    const val DEFAULT_API = "https://script.google.com/macros/s/AKfycbwTLKB7v1MijjqMQTldPtqE9DmVUsUZhzCXhSLouBL-EUght4OFHztI3JwZhDy3nCLx8A/exec"
     const val DEFAULT_GALLERY = "https://varorganisation-dotcom.github.io/varorga-360/"
 
     /** Adresse de l'API Apps Script (…/exec). */
-    fun apiUrl(ctx: Context) = prefs(ctx).getString("apiUrl", "") ?: ""
+    fun apiUrl(ctx: Context) = (prefs(ctx).getString("apiUrl", "") ?: "").ifBlank { DEFAULT_API }
     /** Code secret partagé avec l'Apps Script. */
     fun apiSecret(ctx: Context) = prefs(ctx).getString("apiSecret", "") ?: ""
     /** Adresse de la galerie web (celle mise dans les QR codes). */

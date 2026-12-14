@@ -79,8 +79,8 @@ class MainActivity : AppCompatActivity() {
         col.addView(Ui.button(this, "Réglages (Drive, partage, verrouillage)") {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
-        if (Store.apiUrl(this).isBlank()) {
-            col.addView(Ui.label(this, "⚠ L'envoi vers le Drive n'est pas encore réglé (Réglages).", 13f))
+        if (Store.apiSecret(this).isBlank()) {
+            col.addView(Ui.label(this, "⚠ Tape le code secret du Drive dans Réglages pour activer l'envoi.", 13f))
         }
         Ui.show(this, scroll, back = false)
     }

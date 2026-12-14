@@ -48,8 +48,49 @@ class SettingsActivity : AppCompatActivity() {
         col.addView(live)
         col.addView(Ui.label(this, "Pour Spotify : lance une fois ta playlist téléchargée puis mets-la en pause avant d'ouvrir la borne.", 12f))
 
+        // Partage avec les invités
+        col.addView(Ui.title(this, "Partage avec les invités"))
+        fun radios(values: List<String>, names: List<String>, current: String, base: Int): android.widget.RadioGroup {
+            val g = android.widget.RadioGroup(this)
+            names.forEachIndexed { i, n ->
+                g.addView(android.widget.RadioButton(this).apply { id = base + i; text = n; isChecked = current == values[i] })
+            }
+            return g
+        }
+        val shareValues = listOf("auto", "local", "internet")
+        val share = radios(shareValues, listOf(
+            "Automatique : galerie internet si le réseau marche, sinon wifi de la borne",
+            "Toujours le wifi de la borne (sans internet)",
+            "Toujours la galerie internet"), Store.shareMode(this), 2000)
+        col.addView(share)
+
+        col.addView(Ui.label(this, "Wifi de la borne"))
+        val wifiValues = listOf("auto", "partage", "lieu")
+        val wifiMode = radios(wifiValues, listOf(
+            "Le téléphone crée son wifi tout seul (recommandé sans réseau)",
+            "Mon partage de connexion (je l'allume moi-même)",
+            "Le wifi du lieu"), Store.wifiMode(this), 3000)
+        col.addView(wifiMode)
+        col.addView(Ui.label(this, "Nom et mot de passe du wifi (pour le QR « 1. Wifi », sauf mode automatique)", 13f))
+        val wName = EditText(this).apply { hint = "Nom du wifi"; setText(Store.wifiName(this@SettingsActivity)) }
+        val wPass = EditText(this).apply { hint = "Mot de passe"; setText(Store.wifiPass(this@SettingsActivity)) }
+        col.addView(wName); col.addView(wPass)
+
+        col.addView(Ui.title(this, "Verrouillage de la borne"))
+        col.addView(Ui.label(this, "Code à 4 chiffres pour quitter la borne (vide = pas de verrouillage). " +
+            "Active aussi « Épinglage d'application » dans les réglages Android › Sécurité pour bloquer les boutons du téléphone.", 13f))
+        val lock = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "Code"; setText(Store.lockCode(this@SettingsActivity))
+        }
+        col.addView(lock)
+
         col.addView(Ui.spacer(this))
         col.addView(Ui.button(this, "Enregistrer", primary = true) {
+            Store.saveBoothSettings(this, lock.text.toString(),
+                shareValues.getOrElse(share.checkedRadioButtonId - 2000) { "auto" },
+                wifiValues.getOrElse(wifiMode.checkedRadioButtonId - 3000) { "auto" },
+                wName.text.toString(), wPass.text.toString())
             Store.saveSettings(this, api.text.toString(), secret.text.toString(), gallery.text.toString(), wifi.isChecked)
             val sel = live.checkedRadioButtonId - 1000
             if (sel in liveValues.indices) Store.setLiveSound(this, liveValues[sel])

@@ -33,7 +33,8 @@ class MainActivity : AppCompatActivity() {
             col.addView(Ui.label(this, "Événement actif", 13f))
             col.addView(Ui.title(this, "${active.name}  (${active.date})"))
             col.addView(Ui.label(this,
-                "Tournage ${active.durationSec} s · ${SpeedProfiles.labels[active.profile]} · ${active.fps} i/s demandés",
+                "Tournage ${active.durationSec} s · ${active.blocks().joinToString(" › ") { Timeline.names[it.type]!! }} · ${active.fps} i/s demandés" +
+                    (if (active.boomerang) " · boomerang" else "") + " · filtre ${Filters.byId(active.filter).name}",
                 13f))
             col.addView(Ui.button(this, "▶  LANCER LA BORNE", primary = true) {
                 startActivity(Intent(this, BoothActivity::class.java))
@@ -41,8 +42,16 @@ class MainActivity : AppCompatActivity() {
             col.addView(Ui.button(this, "Modifier cet événement") {
                 startActivity(Intent(this, EventEditActivity::class.java).putExtra("id", active.id))
             })
+            col.addView(Ui.button(this, "Dupliquer cet événement (modèle)") {
+                val copy = Store.duplicateEvent(this, active)
+                Store.setActiveEvent(this, copy.id)
+                startActivity(Intent(this, EventEditActivity::class.java).putExtra("id", copy.id))
+            })
             col.addView(Ui.button(this, "QR code de la galerie de l'événement") {
                 showEventQr(active)
+            })
+            col.addView(Ui.button(this, "Statistiques de l'événement") {
+                startActivity(Intent(this, StatsActivity::class.java).putExtra("id", active.id))
             })
         }
 
@@ -67,7 +76,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(Ui.button(this, "Musiques en réserve (${Store.tracks(this).size} / ${Store.MAX_TRACKS})") {
             startActivity(Intent(this, MusicActivity::class.java))
         })
-        col.addView(Ui.button(this, "Réglages (Drive, galerie)") {
+        col.addView(Ui.button(this, "Réglages (Drive, partage, verrouillage)") {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
         if (Store.apiUrl(this).isBlank()) {

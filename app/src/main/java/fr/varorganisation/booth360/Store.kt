@@ -24,7 +24,18 @@ data class EventConfig(
     var music: String = MusicChoice.ON_BOOTH, // id d'un morceau de la réserve, "" = aucune, "borne" = choix sur la borne
     var introMs: Long = 2000,
     var outroMs: Long = 2500,
+    var timeline: String = "",          // blocs de vitesse, ex. "N:2.5,R:5,N:2.5" (vide = profil)
+    var filter: String = "aucun",       // filtre couleur (voir Filters)
+    var boomerang: Boolean = false,     // rembobinage à la fin de la vidéo
+    var text: String = "",              // texte incrusté (nom des mariés, hashtag…)
+    var textDate: Boolean = false,      // ajoute la date de l'événement sous le texte
+    var textTop: Boolean = false,       // texte en haut (sinon en bas)
+    var guestChoice: Boolean = false,   // l'invité choisit son effet avant de tourner
+    var attract: Boolean = true,        // écran d'attente après 30 s sans activité
 ) {
+    /** Blocs de vitesse effectifs (ceux de l'événement, sinon ceux du profil). */
+    fun blocks(): List<Timeline.Block> = Timeline.parse(timeline).ifEmpty { Timeline.preset(profile, durationSec) }
+
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("date", date)
         put("durationSec", durationSec); put("countdownSec", countdownSec)
@@ -32,6 +43,9 @@ data class EventConfig(
         put("overlayPath", overlayPath); put("introPath", introPath)
         put("outroPath", outroPath); put("music", music)
         put("introMs", introMs); put("outroMs", outroMs)
+        put("timeline", timeline); put("filter", filter); put("boomerang", boomerang)
+        put("text", text); put("textDate", textDate); put("textTop", textTop)
+        put("guestChoice", guestChoice); put("attract", attract)
     }
 
     companion object {
@@ -51,6 +65,14 @@ data class EventConfig(
             music = o.optString("music", MusicChoice.ON_BOOTH),
             introMs = o.optLong("introMs", 2000),
             outroMs = o.optLong("outroMs", 2500),
+            timeline = o.optString("timeline", ""),
+            filter = o.optString("filter", "aucun"),
+            boomerang = o.optBoolean("boomerang", false),
+            text = o.optString("text", ""),
+            textDate = o.optBoolean("textDate", false),
+            textTop = o.optBoolean("textTop", false),
+            guestChoice = o.optBoolean("guestChoice", false),
+            attract = o.optBoolean("attract", true),
         )
     }
 }
@@ -145,6 +167,24 @@ object Store {
 
     fun event(ctx: Context, id: String?) = events(ctx).firstOrNull { it.id == id }
 
+    /** Copie d'un événement (réglages + images), pour repartir d'un modèle. */
+    fun duplicateEvent(ctx: Context, src: EventConfig): EventConfig {
+        val copy = EventConfig.fromJson(src.toJson()).apply { id = Ids.newId(8); name = "${src.name} (copie)" }
+        val from = eventDir(ctx, src.id); val to = eventDir(ctx, copy.id)
+        from.listFiles()?.forEach { it.copyTo(File(to, it.name), overwrite = true) }
+        fun move(p: String?) = p?.let { File(to, File(it).name).absolutePath }
+        copy.overlayPath = move(src.overlayPath); copy.introPath = move(src.introPath); copy.outroPath = move(src.outroPath)
+        saveEvent(ctx, copy)
+        return copy
+    }
+
+    // ---------- Statistiques (vues et téléchargements sur le wifi de la borne) ----------
+    fun countStat(ctx: Context, eventId: String, key: String) {
+        val k = "stat_${eventId}_$key"
+        prefs(ctx).edit().putInt(k, prefs(ctx).getInt(k, 0) + 1).apply()
+    }
+    fun stat(ctx: Context, eventId: String, key: String) = prefs(ctx).getInt("stat_${eventId}_$key", 0)
+
     fun activeEventId(ctx: Context): String? = prefs(ctx).getString("activeEvent", null)
     fun setActiveEvent(ctx: Context, id: String?) = prefs(ctx).edit().putString("activeEvent", id).apply()
 
@@ -229,6 +269,20 @@ object Store {
     /** Son pendant le tournage : "video" (la musique de la vidéo), "spotify" (lecteur du téléphone), "aucun". */
     fun liveSound(ctx: Context) = prefs(ctx).getString("liveSound", "video") ?: "video"
     fun setLiveSound(ctx: Context, v: String) = prefs(ctx).edit().putString("liveSound", v).apply()
+
+    /** Code de verrouillage de la borne (vide = pas de verrouillage). */
+    fun lockCode(ctx: Context) = prefs(ctx).getString("lockCode", "") ?: ""
+    /** Partage invités : "auto" (galerie si internet, sinon wifi de la borne), "local", "internet". */
+    fun shareMode(ctx: Context) = prefs(ctx).getString("shareMode", "auto") ?: "auto"
+    /** Wifi de la borne : "auto" (le téléphone crée son wifi), "partage" (partage de connexion), "lieu". */
+    fun wifiMode(ctx: Context) = prefs(ctx).getString("wifiMode", "auto") ?: "auto"
+    fun wifiName(ctx: Context) = prefs(ctx).getString("wifiName", "") ?: ""
+    fun wifiPass(ctx: Context) = prefs(ctx).getString("wifiPass", "") ?: ""
+
+    fun saveBoothSettings(ctx: Context, lock: String, share: String, wifi: String, name: String, pass: String) {
+        prefs(ctx).edit().putString("lockCode", lock.trim()).putString("shareMode", share)
+            .putString("wifiMode", wifi).putString("wifiName", name.trim()).putString("wifiPass", pass).apply()
+    }
 
     fun saveSettings(ctx: Context, api: String, secret: String, gallery: String, wifiOnly: Boolean) {
         prefs(ctx).edit()

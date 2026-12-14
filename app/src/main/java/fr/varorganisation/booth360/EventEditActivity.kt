@@ -21,6 +21,7 @@ class EventEditActivity : AppCompatActivity() {
     private lateinit var ev: EventConfig
     private var pendingField: String? = null
     private val fileLabels = mutableMapOf<String, TextView>()
+    private var durationListener: ((Int) -> Unit)? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         val field = pendingField ?: return@registerForActivityResult
@@ -57,7 +58,10 @@ class EventEditActivity : AppCompatActivity() {
         val dur = SeekBar(this).apply {
             max = 10; progress = ev.durationSec - 5
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) { durLabel.text = "Durée de tournage : ${p + 5} s" }
+                override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) {
+                    durLabel.text = "Durée de tournage : ${p + 5} s"
+                    durationListener?.invoke(p + 5)
+                }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) {}
             })
@@ -78,16 +82,45 @@ class EventEditActivity : AppCompatActivity() {
         }
         col.addView(cd)
 
-        // Profil de vitesse
-        col.addView(Ui.label(this, "Effet de vitesse"))
-        val profiles = RadioGroup(this)
-        val profileIds = mutableMapOf<Int, String>()
-        SpeedProfiles.labels.forEach { (key, label) ->
-            val rb = RadioButton(this).apply { text = label; id = android.view.View.generateViewId() }
-            profiles.addView(rb); profileIds[rb.id] = key
-            if (key == ev.profile) rb.isChecked = true
+        // Minutage des effets de vitesse
+        col.addView(Ui.title(this, "Effets de vitesse"))
+        col.addView(Ui.label(this, "Découpe le tournage en moments : normal, ralenti, accéléré… dans l'ordre que tu veux. Modèles rapides :", 13f))
+        val timelineEditor = TimelineEditor(this, ev.blocks().map { Timeline.Block(it.type, it.sec) }) { ev.fps }
+        val presets = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        listOf(SpeedProfiles.CLASSIQUE to "Classique", SpeedProfiles.DYNAMIQUE to "Dynamique",
+            SpeedProfiles.RALENTI to "Tout ralenti", SpeedProfiles.NORMAL to "Normal").forEach { (k, n) ->
+            presets.addView(android.widget.Button(this).apply {
+                text = n; isAllCaps = false; textSize = 12f
+                setOnClickListener { ev.profile = k; timelineEditor.set(Timeline.preset(k, dur.progress + 5)) }
+            }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        col.addView(profiles)
+        col.addView(presets)
+        col.addView(timelineEditor.view)
+        durationListener = { d -> timelineEditor.fitTo(d) }
+
+        val boomerang = Switch(this).apply { text = "Boomerang : la fin de la vidéo se rembobine (2,5 s)"; isChecked = ev.boomerang }
+        col.addView(boomerang)
+        val guestChoice = Switch(this).apply { text = "L'invité choisit son effet avant de tourner"; isChecked = ev.guestChoice }
+        col.addView(guestChoice)
+
+        // Filtres
+        col.addView(Ui.title(this, "Filtre couleur"))
+        val filterGallery = FilterGallery(this, ev.filter)
+        col.addView(filterGallery.view)
+
+        // Texte incrusté
+        col.addView(Ui.title(this, "Texte sur la vidéo"))
+        col.addView(Ui.label(this, "Ex. « Julie & Marc », « Gala Rotary 2026 », #soiréeVarOrga (laisser vide = pas de texte)", 13f))
+        val text = EditText(this).apply { setText(ev.text) }
+        col.addView(text)
+        val textDate = Switch(this).apply { text = "Ajouter la date de l'événement"; isChecked = ev.textDate }
+        col.addView(textDate)
+        val textTop = Switch(this).apply { text = "Texte en haut (sinon en bas)"; isChecked = ev.textTop }
+        col.addView(textTop)
+
+        col.addView(Ui.title(this, "Borne"))
+        val attract = Switch(this).apply { text = "Écran d'attente animé après 30 s sans activité"; isChecked = ev.attract }
+        col.addView(attract)
 
         // Cadence
         col.addView(Ui.label(this, "Cadence demandée (repli automatique si le téléphone refuse)"))
@@ -134,7 +167,14 @@ class EventEditActivity : AppCompatActivity() {
             ev.date = date.text.toString().trim()
             ev.durationSec = dur.progress + 5
             ev.countdownSec = cd.progress
-            ev.profile = profileIds[profiles.checkedRadioButtonId] ?: SpeedProfiles.CLASSIQUE
+            ev.timeline = Timeline.format(timelineEditor.blocks)
+            ev.boomerang = boomerang.isChecked
+            ev.guestChoice = guestChoice.isChecked
+            ev.filter = filterGallery.selected
+            ev.text = text.text.toString().trim()
+            ev.textDate = textDate.isChecked
+            ev.textTop = textTop.isChecked
+            ev.attract = attract.isChecked
             ev.fps = fpsIds[fpsGroup.checkedRadioButtonId] ?: 120
             ev.frontCamera = front.isChecked
             ev.music = musicIds[musicGroup.checkedRadioButtonId] ?: MusicChoice.ON_BOOTH

@@ -5,6 +5,10 @@ package fr.varorganisation.booth360
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
@@ -31,83 +35,207 @@ import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import com.google.common.collect.ImmutableSet
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/** Ce que l'invité (ou l'événement) demande pour cette vidéo. */
+data class RenderOptions(val blocks: List<Timeline.Block>, val boomerang: Boolean)
 
 /**
  * Montage de la vidéo finale avec Media3 Transformer :
- * [image de début] + [rush avec rampe de vitesse + cadre] + [image de fin], format vertical 1080x1920,
- * musique en boucle sur toute la durée.
+ * [image de début] + [rush : minutage des vitesses, filtre, cadre, texte] (+ rembobinage) + [image de fin],
+ * format vertical 1080x1920, musique en boucle sur toute la durée.
  * À appeler depuis le thread principal.
  */
 class Montage(private val ctx: Context) {
 
     private var transformer: Transformer? = null
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var cancelled = false
 
     fun run(
         ev: EventConfig,
+        opts: RenderOptions,
         rush: File,
         rushFps: Int,
         musicPath: String?,
         out: File,
         onProgress: (Int) -> Unit,
         onDone: (Boolean, String?) -> Unit,
-    ) = runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = true)
-
-    private fun runAttempt(
-        ev: EventConfig,
-        rush: File,
-        rushFps: Int,
-        musicPath: String?,
-        out: File,
-        onProgress: (Int) -> Unit,
-        onDone: (Boolean, String?) -> Unit,
-        withSpeed: Boolean,
     ) {
-        val frame = Presentation.createForWidthAndHeight(W, H, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-
-        // --- Rush ---
-        val clipEffects = mutableListOf<Effect>(frame)
-        loadBitmap(ev.overlayPath)?.let { bmp ->
-            val scaled = Bitmap.createScaledBitmap(bmp, W, H, true)
-            val overlay = BitmapOverlay.createStaticBitmapOverlay(scaled, StaticOverlaySettings.Builder().build())
-            clipEffects += OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
+        if (opts.boomerang) {
+            runBoomerang(ev, opts, rush, rushFps, musicPath, out, onProgress) { ok, err ->
+                if (ok || cancelled) onDone(ok, err)
+                else {
+                    Store.log(ctx, "Boomerang en échec ($err), vidéo refaite sans boomerang")
+                    runSimple(ev, opts, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = true)
+                }
+            }
+        } else {
+            runSimple(ev, opts, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = true)
         }
-        val rushDurationUs = durationUs(rush)
-        val clipBuilder = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
-            // Pas de setRemoveAudio(true) : le rush n'a pas de piste son et la séquence est « vidéo seule ».
-            .setEffects(Effects(emptyList(), clipEffects))
-            .setFrameRate(30) // Media3 1.10+ : cadence maximale de sortie (fichier plus léger)
-        if (withSpeed) clipBuilder.setSpeed(SpeedProfiles.provider(ev.profile, rushFps, rushDurationUs))
-        val clip = clipBuilder.build()
+    }
 
-        // --- Séquence vidéo ---
+    // ---------------- Montage en une passe ----------------
+
+    private fun runSimple(
+        ev: EventConfig, opts: RenderOptions, rush: File, rushFps: Int, musicPath: String?, out: File,
+        onProgress: (Int) -> Unit, onDone: (Boolean, String?) -> Unit, withSpeed: Boolean,
+    ) {
+        val frame = presentation()
         val items = mutableListOf<EditedMediaItem>()
         imageItem(ev.introPath, ev.introMs, frame)?.let { items += it }
-        items += clip
+        items += clipItem(ev, opts, rush, rushFps, withSpeed)
         imageItem(ev.outroPath, ev.outroMs, frame)?.let { items += it }
 
-        val videoSeq = EditedMediaItemSequence.Builder(ImmutableSet.of(C.TRACK_TYPE_VIDEO))
-            .addItems(items)
-            .build()
+        export(composition(items, musicPath), out, onProgress) { ok, err ->
+            when {
+                ok || cancelled -> onDone(ok, err)
+                withSpeed -> {
+                    Store.log(ctx, "Montage avec effets de vitesse en échec : $err. Secours sans vitesse.")
+                    runSimple(ev, opts, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = false)
+                }
+                else -> onDone(false, err)
+            }
+        }
+    }
 
+    // ---------------- Boomerang : passe 1 (clip), images à l'envers, passe 2 (assemblage) ----------------
+
+    private fun runBoomerang(
+        ev: EventConfig, opts: RenderOptions, rush: File, rushFps: Int, musicPath: String?, out: File,
+        onProgress: (Int) -> Unit, onDone: (Boolean, String?) -> Unit,
+    ) {
+        val work = File(ctx.cacheDir, "boomerang").apply { deleteRecursively(); mkdirs() }
+        val clipFile = File(work, "clip.mp4")
+        val clipSeq = listOf(clipItem(ev, opts, rush, rushFps, withSpeed = true))
+        export(composition(clipSeq, null), clipFile, { p -> onProgress(p * 6 / 10) }) { ok, err ->
+            if (!ok) { onDone(false, "passe 1 : $err"); return@export }
+            Executors.newSingleThreadExecutor().execute {
+                val frames = try { reverseFrames(clipFile, work) } catch (e: Exception) { emptyList() }
+                main.post {
+                    if (cancelled) return@post
+                    if (frames.isEmpty()) { onDone(false, "images du rembobinage illisibles"); return@post }
+                    onProgress(75)
+                    val frame = presentation()
+                    val items = mutableListOf<EditedMediaItem>()
+                    imageItem(ev.introPath, ev.introMs, frame)?.let { items += it }
+                    items += EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(clipFile)))
+                        .setEffects(Effects(emptyList(), listOf<Effect>(frame))).build()
+                    frames.forEach { f -> imageItem(f.absolutePath, FRAME_MS, frame)?.let { items += it } }
+                    imageItem(ev.outroPath, ev.outroMs, frame)?.let { items += it }
+                    export(composition(items, musicPath), out, { p -> onProgress(75 + p / 4) }) { ok2, err2 ->
+                        work.deleteRecursively()
+                        onDone(ok2, err2?.let { "passe 2 : $it" })
+                    }
+                }
+            }
+        }
+    }
+
+    /** Extrait les dernières images du clip (2,5 s max) et les renvoie dans l'ordre inverse. */
+    private fun reverseFrames(clip: File, dir: File): List<File> {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(clip.absolutePath)
+            val count = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull() ?: return emptyList()
+            val n = minOf(count - 1, BOOMERANG_FRAMES)
+            if (n < 5) return emptyList()
+            val start = count - 1 - n
+            val params = MediaMetadataRetriever.BitmapParams().apply { preferredConfig = Bitmap.Config.RGB_565 }
+            val files = mutableListOf<File>()
+            var i = start
+            while (i < count - 1 && !cancelled) {
+                val batch = minOf(8, count - 1 - i)
+                val bmps = r.getFramesAtIndex(i, batch, params)
+                bmps.forEachIndexed { k, b ->
+                    val f = File(dir, String.format(Locale.US, "f%04d.jpg", i + k))
+                    f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                    b.recycle()
+                    files += f
+                }
+                i += batch
+            }
+            return files.reversed()
+        } finally {
+            r.release()
+        }
+    }
+
+    // ---------------- Briques ----------------
+
+    private fun presentation() = Presentation.createForWidthAndHeight(W, H, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+
+    private fun clipItem(ev: EventConfig, opts: RenderOptions, rush: File, rushFps: Int, withSpeed: Boolean): EditedMediaItem {
+        val effects = mutableListOf<Effect>(presentation())
+        Filters.media3(ev.filter)?.let { effects += it }
+        overlayBitmap(ev)?.let { bmp ->
+            val overlay = BitmapOverlay.createStaticBitmapOverlay(bmp, StaticOverlaySettings.Builder().build())
+            effects += OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
+        }
+        val b = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
+            // Pas de setRemoveAudio(true) : le rush n'a pas de piste son et la séquence est « vidéo seule ».
+            .setEffects(Effects(emptyList(), effects))
+            .setFrameRate(30) // Media3 1.10+ : cadence maximale de sortie
+        if (withSpeed) b.setSpeed(Timeline.provider(opts.blocks, rushFps, durationUs(rush)))
+        return b.build()
+    }
+
+    /** Cadre PNG + texte de l'événement, réunis dans une seule image transparente 1080x1920. */
+    private fun overlayBitmap(ev: EventConfig): Bitmap? {
+        val frameBmp = ev.overlayPath?.takeIf { File(it).exists() }?.let { BitmapFactory.decodeFile(it) }
+        val lines = mutableListOf<String>()
+        if (ev.text.isNotBlank()) lines += ev.text.trim()
+        if (ev.textDate) lines += prettyDate(ev.date)
+        if (frameBmp == null && lines.isEmpty()) return null
+
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        frameBmp?.let { c.drawBitmap(Bitmap.createScaledBitmap(it, W, H, true), 0f, 0f, null) }
+        if (lines.isNotEmpty()) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+                setShadowLayer(10f, 0f, 3f, Color.argb(200, 0, 0, 0))
+            }
+            val sizes = lines.mapIndexed { i, _ -> if (i == 0 && ev.text.isNotBlank()) 76f else 52f }
+            val lineH = sizes.map { it * 1.3f }
+            val block = lineH.sum()
+            var y = if (ev.textTop) 170f else H - 170f - block
+            lines.forEachIndexed { i, l ->
+                p.textSize = sizes[i]
+                // Réduit la taille si le texte dépasse la largeur
+                while (p.measureText(l) > W - 120 && p.textSize > 30f) p.textSize -= 2f
+                y += lineH[i]
+                c.drawText(l, W / 2f, y - lineH[i] * 0.25f, p)
+            }
+        }
+        return bmp
+    }
+
+    private fun prettyDate(iso: String): String = try {
+        val d = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).parse(iso)
+        SimpleDateFormat("d MMMM yyyy", Locale.FRANCE).format(d!!)
+    } catch (_: Exception) { iso }
+
+    private fun composition(items: List<EditedMediaItem>, musicPath: String?): Composition {
+        val videoSeq = EditedMediaItemSequence.Builder(ImmutableSet.of(C.TRACK_TYPE_VIDEO)).addItems(items).build()
         val sequences = mutableListOf(videoSeq)
         musicPath?.takeIf { File(it).exists() }?.let { music ->
             val audio = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(music)))).build()
-            sequences += EditedMediaItemSequence.withAudioFrom(listOf(audio))
-                .buildUpon()
-                .setIsLooping(true)
-                .build()
+            sequences += EditedMediaItemSequence.withAudioFrom(listOf(audio)).buildUpon().setIsLooping(true).build()
         }
+        return Composition.Builder(sequences).build()
+    }
 
-        val composition = Composition.Builder(sequences).build()
-
+    private fun export(composition: Composition, out: File, onProgress: (Int) -> Unit, onDone: (Boolean, String?) -> Unit) {
         val t = Transformer.Builder(ctx)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(ctx)
-                    .setRequestedVideoEncoderSettings(
-                        VideoEncoderSettings.Builder().setBitrate(10_000_000).build()
-                    )
+                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(10_000_000).build())
                     .build()
             )
             .addListener(object : Transformer.Listener {
@@ -123,14 +251,8 @@ class Montage(private val ctx: Context) {
                         var c: Throwable? = exportException
                         while (c != null) { append(" | ").append(c.javaClass.simpleName).append(": ").append(c.message); c = c.cause }
                     }
-                    Store.log(ctx, "Montage (${if (withSpeed) "avec" else "sans"} effet de vitesse) en échec : $detail")
                     out.delete()
-                    if (withSpeed) {
-                        // Secours : on produit quand même la vidéo, sans effet de vitesse.
-                        main.post { runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = false) }
-                    } else {
-                        onDone(false, detail)
-                    }
+                    onDone(false, detail)
                 }
             })
             .build()
@@ -138,11 +260,11 @@ class Montage(private val ctx: Context) {
         out.parentFile?.mkdirs()
         t.start(composition, out.absolutePath)
 
-        // Suivi de la progression
         val holder = ProgressHolder()
         main.post(object : Runnable {
             override fun run() {
                 val cur = transformer ?: return
+                if (cur !== t) return
                 if (cur.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(holder.progress)
                 main.postDelayed(this, 300)
             }
@@ -150,6 +272,7 @@ class Montage(private val ctx: Context) {
     }
 
     fun cancel() {
+        cancelled = true
         transformer?.cancel()
         transformer = null
     }
@@ -162,9 +285,6 @@ class Montage(private val ctx: Context) {
             .setEffects(Effects(emptyList(), listOf<Effect>(frame)))
             .build()
     }
-
-    private fun loadBitmap(path: String?): Bitmap? =
-        path?.takeIf { File(it).exists() }?.let { BitmapFactory.decodeFile(it) }
 
     private fun durationUs(f: File): Long {
         val r = MediaMetadataRetriever()
@@ -179,5 +299,7 @@ class Montage(private val ctx: Context) {
     companion object {
         const val W = 1080
         const val H = 1920
+        const val FRAME_MS = 34L          // une image à 30 i/s
+        const val BOOMERANG_FRAMES = 75   // 2,5 s rembobinées
     }
 }

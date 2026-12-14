@@ -52,6 +52,16 @@ class BoothActivity : AppCompatActivity() {
     private lateinit var startBtn: Button
     private lateinit var musicBtn: Button
     private var boothTrackId: String? = null   // musique choisie sur la borne
+    private lateinit var choiceBox: LinearLayout
+    private lateinit var attractBox: FrameLayout
+    private lateinit var attractVideo: VideoView
+    private lateinit var wifiBox: LinearLayout
+    private lateinit var wifiQr: ImageView
+    private lateinit var wifiLabel: TextView
+    private lateinit var resultLabel: TextView
+    private var renderOpts: RenderOptions? = null
+    private val idle = Handler(Looper.getMainLooper())
+    private var lockStarted = false
     private lateinit var resultBox: LinearLayout
     private lateinit var resultVideo: VideoView
     private lateinit var resultQr: ImageView
@@ -64,6 +74,10 @@ class BoothActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         buildUi()
         hideSystemBars()
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = exitBooth()
+        })
+        startLocalShare()
     }
 
     override fun onResume() {
@@ -73,11 +87,16 @@ class BoothActivity : AppCompatActivity() {
             return
         }
         if (texture.isAvailable) openCamera() else texture.surfaceTextureListener = surfaceListener
+        if (Store.lockCode(this).isNotBlank() && !lockStarted) {
+            lockStarted = true
+            try { startLockTask() } catch (e: Exception) { Store.log(this, "Épinglage impossible : ${e.message}") }
+        }
     }
 
     override fun onPause() {
         super.onPause()
         main.removeCallbacksAndMessages(null)
+        idle.removeCallbacksAndMessages(null)
         if (state == State.RECORDING) { stopLiveSound(); camera?.stopRecording() }
         camera?.close()
         camera = null
@@ -86,6 +105,11 @@ class BoothActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(rc: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(rc, perms, res)
+        if (rc == 2) {
+            if (res.firstOrNull() == PackageManager.PERMISSION_GRANTED) startHotspot()
+            else Toast.makeText(this, "Sans cette autorisation, le téléphone ne peut pas créer son wifi", Toast.LENGTH_LONG).show()
+            return
+        }
         if (res.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             if (texture.isAvailable) openCamera() else texture.surfaceTextureListener = surfaceListener
         } else {
@@ -152,11 +176,22 @@ class BoothActivity : AppCompatActivity() {
             setBackgroundColor(Color.WHITE)
             val p = Ui.dp(this@BoothActivity, 12); setPadding(p, p, p, p)
         }
+        wifiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE }
+        wifiQr = ImageView(this)
+        wifiLabel = TextView(this).apply { textSize = 12f; setTextColor(Color.BLACK); gravity = Gravity.CENTER }
+        wifiBox.addView(TextView(this).apply { text = "1. Wifi"; textSize = 15f; setTextColor(Ui.BLEU); setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        wifiBox.addView(wifiQr, LinearLayout.LayoutParams(Ui.dp(this, 130), Ui.dp(this, 130)))
+        wifiBox.addView(wifiLabel)
+        bottom.addView(wifiBox)
+        val qrCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; val p = Ui.dp(this@BoothActivity, 8); setPadding(p, 0, 0, 0) }
+        resultLabel = TextView(this).apply { textSize = 15f; setTextColor(Ui.BLEU); setTypeface(typeface, android.graphics.Typeface.BOLD) }
         resultQr = ImageView(this)
-        bottom.addView(resultQr, LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 150)))
+        qrCol.addView(resultLabel)
+        qrCol.addView(resultQr, LinearLayout.LayoutParams(Ui.dp(this, 130), Ui.dp(this, 130)))
+        bottom.addView(qrCol)
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; val p = Ui.dp(this@BoothActivity, 12); setPadding(p, 0, 0, 0) }
         right.addView(TextView(this).apply {
-            text = "Scannez pour récupérer votre vidéo"; textSize = 18f; setTextColor(Color.BLACK)
+            text = "Scannez pour récupérer votre vidéo"; textSize = 16f; setTextColor(Color.BLACK)
         })
         right.addView(Button(this).apply {
             text = "Nouvelle vidéo"; isAllCaps = false; textSize = 18f
@@ -165,6 +200,51 @@ class BoothActivity : AppCompatActivity() {
         bottom.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         resultBox.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(resultBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // Choix de l'effet par l'invité
+        choiceBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setBackgroundColor(0xCC000000.toInt()); visibility = View.GONE
+            val p = Ui.dp(this@BoothActivity, 32); setPadding(p, p, p, p)
+            isClickable = true
+        }
+        choiceBox.addView(TextView(this).apply {
+            text = "Choisis ton effet"; textSize = 30f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(0, 0, 0, Ui.dp(this@BoothActivity, 16))
+        })
+        guestOptions().forEach { (label, opts) ->
+            choiceBox.addView(Button(this).apply {
+                text = label; textSize = 22f; isAllCaps = false; setTextColor(Color.WHITE)
+                setShadowLayer(4f, 0f, 1f, 0x66000000)
+                background = Ui.brandBackground(this@BoothActivity, 20)
+                setOnClickListener { chooseAndStart(opts) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 78)).apply { topMargin = Ui.dp(this@BoothActivity, 12) })
+        }
+        root.addView(choiceBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // Écran d'attente : les vidéos de la soirée en boucle
+        attractBox = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE }
+        attractVideo = VideoView(this)
+        attractBox.addView(attractVideo, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        attractBox.addView(ImageView(this).apply {
+            setImageResource(R.drawable.logo_complet); adjustViewBounds = true
+            setBackgroundColor(0xEEFFFFFF.toInt()); val p = Ui.dp(this@BoothActivity, 10); setPadding(p, p, p, p)
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        val call = TextView(this).apply {
+            text = "Touchez l'écran\npour votre vidéo 360 !"; textSize = 30f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, 0x66000000)
+            background = Ui.brandBackground(this@BoothActivity, 24)
+            val p = Ui.dp(this@BoothActivity, 18); setPadding(p, p, p, p)
+        }
+        attractBox.addView(call, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            .apply { bottomMargin = Ui.dp(this@BoothActivity, 60) })
+        android.animation.ObjectAnimator.ofPropertyValuesHolder(call,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.08f),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.08f)).apply {
+            duration = 900; repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE; start()
+        }
+        root.addView(attractBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitPreview() }
         setContentView(root)
@@ -180,6 +260,7 @@ class BoothActivity : AppCompatActivity() {
     }
 
     private fun setStartVisible(v: Boolean) {
+        if (v) scheduleAttract() else idle.removeCallbacksAndMessages(null)
         startBtn.visibility = if (v) View.VISIBLE else View.GONE
         musicBtn.visibility = if (v && ev.music == MusicChoice.ON_BOOTH) View.VISIBLE else View.GONE
     }
@@ -251,6 +332,8 @@ class BoothActivity : AppCompatActivity() {
         // Télécommande Bluetooth type « selfie » : elle envoie volume +.
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_CAMERA) {
+            if (attractBox.visibility == View.VISIBLE) { hideAttract(); return true }
+            if (choiceBox.visibility == View.VISIBLE) { chooseAndStart(guestOptions().first().second); return true }
             when (state) {
                 State.READY -> startSequence()
                 State.RESULT -> backToReady()
@@ -263,9 +346,113 @@ class BoothActivity : AppCompatActivity() {
 
     private fun startSequence() {
         if (state != State.READY) return
+        if (ev.guestChoice) {
+            setStartVisible(false)
+            choiceBox.visibility = View.VISIBLE
+            return
+        }
+        chooseAndStart(RenderOptions(ev.blocks(), ev.boomerang))
+    }
+
+    /** Effets proposés à l'invité (le premier est aussi celui de la télécommande). */
+    private fun guestOptions(): List<Pair<String, RenderOptions>> = listOf(
+        "⭐  Effet de la soirée" to RenderOptions(ev.blocks(), ev.boomerang),
+        "🐢  Ralenti" to RenderOptions(Timeline.preset(SpeedProfiles.RALENTI, ev.durationSec), false),
+        "⚡  Dynamique" to RenderOptions(Timeline.preset(SpeedProfiles.DYNAMIQUE, ev.durationSec), false),
+        "🔁  Boomerang" to RenderOptions(ev.blocks(), true),
+    )
+
+    private fun chooseAndStart(opts: RenderOptions) {
+        choiceBox.visibility = View.GONE
+        if (state != State.READY) return
+        renderOpts = opts
         state = State.COUNTDOWN
         setStartVisible(false)
         countdown(ev.countdownSec)
+    }
+
+    // ---------------- Écran d'attente ----------------
+
+    private fun scheduleAttract() {
+        idle.removeCallbacksAndMessages(null)
+        if (ev.attract) idle.postDelayed({ if (state == State.READY && choiceBox.visibility != View.VISIBLE) showAttract() }, 30_000)
+    }
+
+    private var attractList: List<String> = emptyList()
+    private var attractIndex = 0
+
+    private fun showAttract() {
+        attractList = Store.videos(this).filter { it.eventId == ev.id && File(it.path).exists() }.take(10).map { it.path }
+        attractBox.visibility = View.VISIBLE
+        attractIndex = 0
+        playNextAttract()
+    }
+
+    private fun playNextAttract() {
+        if (attractList.isEmpty() || attractBox.visibility != View.VISIBLE) return
+        attractVideo.setVideoPath(attractList[attractIndex % attractList.size])
+        attractVideo.setOnPreparedListener { it.setVolume(0f, 0f) }
+        attractVideo.setOnCompletionListener { attractIndex++; playNextAttract() }
+        attractVideo.setOnErrorListener { _, _, _ -> attractIndex++; true }
+        attractVideo.start()
+    }
+
+    private fun hideAttract() {
+        attractVideo.stopPlayback()
+        attractBox.visibility = View.GONE
+        scheduleAttract()
+    }
+
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.action == android.view.MotionEvent.ACTION_DOWN) {
+            if (attractBox.visibility == View.VISIBLE) { hideAttract(); return true }
+            if (state == State.READY) scheduleAttract()
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    // ---------------- Verrouillage ----------------
+
+    private fun exitBooth() {
+        val code = Store.lockCode(this)
+        if (code.isBlank()) { finish(); return }
+        val input = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "Code"
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Quitter la borne").setView(input)
+            .setPositiveButton("OK") { _, _ ->
+                if (input.text.toString() == code) {
+                    try { stopLockTask() } catch (_: Exception) { }
+                    finish()
+                } else Toast.makeText(this, "Code incorrect", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    // ---------------- Partage sans internet ----------------
+
+    private fun needsLocal(): Boolean = when (Store.shareMode(this)) {
+        "local" -> true
+        "internet" -> false
+        else -> !(LocalShare.online(this) && Store.apiUrl(this).isNotBlank())
+    }
+
+    private fun startLocalShare() {
+        if (Store.shareMode(this) == "internet") return
+        LocalShare.startServer(this)
+        if (Store.wifiMode(this) == "auto" && needsLocal() && LocalShare.hotspotSsid == null) {
+            val perm = if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+            if (ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) startHotspot()
+            else ActivityCompat.requestPermissions(this, arrayOf(perm), 2)
+        }
+    }
+
+    private fun startHotspot() {
+        LocalShare.startHotspot(this) { ok, msg ->
+            if (ok) Toast.makeText(this, "Wifi de la borne : $msg", Toast.LENGTH_LONG).show()
+            else Toast.makeText(this, "Wifi de la borne impossible : $msg", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun countdown(n: Int) {
@@ -319,7 +506,7 @@ class BoothActivity : AppCompatActivity() {
         val out = File(Store.videoDir(this, ev.id), "$videoId.mp4")
         val m = Montage(this)
         montage = m
-        m.run(ev, rush, fps, currentMusicPath(), out,
+        m.run(ev, renderOpts ?: RenderOptions(ev.blocks(), ev.boomerang), rush, fps, currentMusicPath(), out,
             onProgress = { p -> bigText.text = "Montage… $p %" },
             onDone = { success, err ->
                 montage = null
@@ -361,7 +548,21 @@ class BoothActivity : AppCompatActivity() {
 
     private fun showResult(rec: VideoRecord) {
         state = State.RESULT
-        resultQr.setImageBitmap(Ui.qr(Store.guestLink(this, rec.eventId, rec.id)))
+        val local = if (needsLocal()) LocalShare.videoUrl(rec.id) else null
+        if (local != null) {
+            resultQr.setImageBitmap(Ui.qr(local))
+            resultLabel.text = "2. Vidéo"
+            val w = LocalShare.wifiQr(this)
+            if (w != null) {
+                wifiQr.setImageBitmap(Ui.qr(w.first))
+                wifiLabel.text = w.second
+                wifiBox.visibility = View.VISIBLE
+            } else wifiBox.visibility = View.GONE
+        } else {
+            resultQr.setImageBitmap(Ui.qr(Store.guestLink(this, rec.eventId, rec.id)))
+            resultLabel.text = "Ma vidéo"
+            wifiBox.visibility = View.GONE
+        }
         resultBox.visibility = View.VISIBLE
         resultVideo.setVideoPath(rec.path)
         resultVideo.setOnPreparedListener { it.isLooping = true; it.setVolume(1f, 1f) }
@@ -417,6 +618,8 @@ class BoothActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        idle.removeCallbacksAndMessages(null)
+        if (isFinishing) LocalShare.stop()
         stopLiveSound()
         montage?.cancel()
         super.onDestroy()

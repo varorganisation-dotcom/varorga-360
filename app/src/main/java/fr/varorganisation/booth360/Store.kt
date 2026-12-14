@@ -17,7 +17,7 @@ data class EventConfig(
     var countdownSec: Int = 3,
     var profile: String = SpeedProfiles.CLASSIQUE,
     var fps: Int = 120,                 // 240, 120, 60 ou 30 (repli automatique si non supporté)
-    var frontCamera: Boolean = false,
+    var frontCamera: Boolean = true,    // caméra selfie par défaut (demande de David)
     var overlayPath: String? = null,    // cadre PNG transparent 1080x1920
     var introPath: String? = null,      // image de début 1080x1920
     var outroPath: String? = null,      // image de fin 1080x1920
@@ -28,7 +28,7 @@ data class EventConfig(
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("date", date)
         put("durationSec", durationSec); put("countdownSec", countdownSec)
-        put("profile", profile); put("fps", fps); put("frontCamera", frontCamera)
+        put("profile", profile); put("fps", fps); put("frontCamera", frontCamera); put("camV2", true)
         put("overlayPath", overlayPath); put("introPath", introPath)
         put("outroPath", outroPath); put("music", music)
         put("introMs", introMs); put("outroMs", outroMs)
@@ -43,7 +43,8 @@ data class EventConfig(
             countdownSec = o.optInt("countdownSec", 3),
             profile = o.optString("profile", SpeedProfiles.CLASSIQUE),
             fps = o.optInt("fps", 120),
-            frontCamera = o.optBoolean("frontCamera", false),
+            // Événements créés avant le passage à la caméra selfie par défaut : on bascule en selfie.
+            frontCamera = if (o.has("camV2")) o.optBoolean("frontCamera", true) else true,
             overlayPath = o.optStringOrNull("overlayPath"),
             introPath = o.optStringOrNull("introPath"),
             outroPath = o.optStringOrNull("outroPath"),

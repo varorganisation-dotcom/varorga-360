@@ -20,6 +20,7 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -51,6 +52,17 @@ class Montage(private val ctx: Context) {
         out: File,
         onProgress: (Int) -> Unit,
         onDone: (Boolean, String?) -> Unit,
+    ) = runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, frameworkMuxer = false)
+
+    private fun runAttempt(
+        ev: EventConfig,
+        rush: File,
+        rushFps: Int,
+        musicPath: String?,
+        out: File,
+        onProgress: (Int) -> Unit,
+        onDone: (Boolean, String?) -> Unit,
+        frameworkMuxer: Boolean,
     ) {
         val frame = Presentation.createForWidthAndHeight(W, H, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
 
@@ -89,7 +101,10 @@ class Montage(private val ctx: Context) {
 
         val composition = Composition.Builder(sequences).build()
 
-        val t = Transformer.Builder(ctx)
+        val builder = Transformer.Builder(ctx)
+        // 2e essai : assembleur MP4 d'Android (MediaMuxer) au lieu de celui de Media3.
+        if (frameworkMuxer) builder.setMuxerFactory(DefaultMuxer.Factory())
+        val t = builder
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(ctx)
@@ -106,7 +121,18 @@ class Montage(private val ctx: Context) {
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     transformer = null
-                    onDone(false, exportException.message ?: "erreur de montage")
+                    val detail = buildString {
+                        append(exportException.errorCodeName)
+                        var c: Throwable? = exportException
+                        while (c != null) { append(" | ").append(c.javaClass.simpleName).append(": ").append(c.message); c = c.cause }
+                    }
+                    Store.log(ctx, "Montage (assembleur ${if (frameworkMuxer) "Android" else "Media3"}) en échec : $detail")
+                    out.delete()
+                    if (!frameworkMuxer) {
+                        main.post { runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, frameworkMuxer = true) }
+                    } else {
+                        onDone(false, detail)
+                    }
                 }
             })
             .build()

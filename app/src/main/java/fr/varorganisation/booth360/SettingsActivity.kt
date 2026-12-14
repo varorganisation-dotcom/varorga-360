@@ -48,8 +48,6 @@ class SettingsActivity : AppCompatActivity() {
         col.addView(live)
         col.addView(Ui.label(this, "Pour Spotify : lance une fois ta playlist téléchargée puis mets-la en pause avant d'ouvrir la borne.", 12f))
 
-        // Partage avec les invités
-        col.addView(Ui.title(this, "Partage avec les invités"))
         fun radios(values: List<String>, names: List<String>, current: String, base: Int): android.widget.RadioGroup {
             val g = android.widget.RadioGroup(this)
             names.forEachIndexed { i, n ->
@@ -57,6 +55,18 @@ class SettingsActivity : AppCompatActivity() {
             }
             return g
         }
+
+        // Qualité de la vidéo
+        col.addView(Ui.title(this, "Qualité de la vidéo"))
+        val qValues = listOf("standard", "legere", "haute")
+        val quality = radios(qValues, listOf(
+            "Standard : belle image, environ 11 Mo pour 18 s (conseillé)",
+            "Légère : téléchargement rapide, environ 6 Mo (720p)",
+            "Haute : qualité maximale, environ 22 Mo"), Store.quality(this), 4000)
+        col.addView(quality)
+
+        // Partage avec les invités
+        col.addView(Ui.title(this, "Partage avec les invités"))
         val shareValues = listOf("auto", "local", "internet")
         val share = radios(shareValues, listOf(
             "Automatique : galerie internet si le réseau marche, sinon wifi de la borne",
@@ -87,6 +97,7 @@ class SettingsActivity : AppCompatActivity() {
 
         col.addView(Ui.spacer(this))
         col.addView(Ui.button(this, "Enregistrer", primary = true) {
+            Store.setQuality(this, qValues.getOrElse(quality.checkedRadioButtonId - 4000) { "standard" })
             Store.saveBoothSettings(this, lock.text.toString(),
                 shareValues.getOrElse(share.checkedRadioButtonId - 2000) { "auto" },
                 wifiValues.getOrElse(wifiMode.checkedRadioButtonId - 3000) { "auto" },

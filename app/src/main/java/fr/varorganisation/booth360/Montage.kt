@@ -54,6 +54,12 @@ class Montage(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var cancelled = false
 
+    // Taille et débit selon la qualité choisie dans les réglages
+    private val q = Store.quality(ctx)
+    private val W = if (q == "legere") 720 else 1080
+    private val H = if (q == "legere") 1280 else 1920
+    private val bitrate = when (q) { "haute" -> 10_000_000; "legere" -> 2_500_000; else -> 5_000_000 }
+
     fun run(
         ev: EventConfig,
         opts: RenderOptions,
@@ -193,6 +199,9 @@ class Montage(private val ctx: Context) {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         frameBmp?.let { c.drawBitmap(Bitmap.createScaledBitmap(it, W, H, true), 0f, 0f, null) }
+        // Le texte est dessiné en coordonnées 1080 x 1920, mis à l'échelle de la vidéo
+        c.scale(W / 1080f, H / 1920f)
+        val W = 1080; val H = 1920
         if (lines.isNotEmpty()) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -235,7 +244,7 @@ class Montage(private val ctx: Context) {
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(ctx)
-                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(10_000_000).build())
+                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build())
                     .build()
             )
             .addListener(object : Transformer.Listener {
@@ -297,8 +306,6 @@ class Montage(private val ctx: Context) {
     }
 
     companion object {
-        const val W = 1080
-        const val H = 1920
         const val FRAME_MS = 34L          // une image à 30 i/s
         const val BOOMERANG_FRAMES = 75   // 2,5 s rembobinées
     }

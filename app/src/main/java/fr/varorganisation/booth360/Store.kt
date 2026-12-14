@@ -272,6 +272,10 @@ object Store {
     fun liveSound(ctx: Context) = prefs(ctx).getString("liveSound", "video") ?: "video"
     fun setLiveSound(ctx: Context, v: String) = prefs(ctx).edit().putString("liveSound", v).apply()
 
+    /** Qualité de la vidéo finale : "haute", "standard" (défaut) ou "legere". */
+    fun quality(ctx: Context) = prefs(ctx).getString("quality", "standard") ?: "standard"
+    fun setQuality(ctx: Context, q: String) = prefs(ctx).edit().putString("quality", q).apply()
+
     /** Code de verrouillage de la borne (vide = pas de verrouillage). */
     fun lockCode(ctx: Context) = prefs(ctx).getString("lockCode", "") ?: ""
     /** Partage invités : "auto" (galerie si internet, sinon wifi de la borne), "local", "internet". */

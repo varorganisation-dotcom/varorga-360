@@ -164,7 +164,9 @@ class CameraRecorder(private val ctx: Context) {
             addTarget(previewSurface!!)
             // En haute vitesse, beaucoup de téléphones exigent que la surface d'enregistrement
             // reçoive les images en permanence (sinon le fichier reste vide).
-            if (!previewOnly || m.highSpeed) addTarget(recSurface!!)
+            // Appliqué dans tous les modes : la requête ne change jamais au démarrage du tournage,
+            // donc l'aperçu ne se coupe pas pendant l'enregistrement.
+            addTarget(recSurface!!)
             set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(if (m.highSpeed) m.fps else m.fps, m.fps))
             set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         }.build()
@@ -196,7 +198,6 @@ class CameraRecorder(private val ctx: Context) {
         val m = mode ?: throw IllegalStateException("Caméra pas prête")
         val r = newRecorder(m, recSurface!!, out)
         recorder = r
-        if (!m.highSpeed) repeat(previewOnly = false)
         r.start()
         isRecording = true
     }
@@ -211,9 +212,6 @@ class CameraRecorder(private val ctx: Context) {
             false
         }
         r.release()
-        if (mode?.highSpeed != true) {
-            try { repeat(previewOnly = true) } catch (e: Exception) { Log.w(TAG, "aperçu", e) }
-        }
         return ok
     }
 

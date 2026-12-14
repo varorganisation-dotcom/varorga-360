@@ -108,15 +108,6 @@ class Montage(private val ctx: Context) {
         onProgress: (Int) -> Unit,
         onDone: (Boolean, String?) -> Unit,
     ) {
-        ev: EventConfig,
-        opts: RenderOptions,
-        rush: File,
-        rushFps: Int,
-        musicPath: String?,
-        out: File,
-        onProgress: (Int) -> Unit,
-        onDone: (Boolean, String?) -> Unit,
-    ) {
         if (opts.boomerang) {
             runBoomerang(ev, opts, rush, rushFps, musicPath, out, onProgress) { ok, err ->
                 if (ok || cancelled) onDone(ok, err)

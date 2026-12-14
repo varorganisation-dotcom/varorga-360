@@ -17,6 +17,7 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -58,7 +59,7 @@ class Montage(private val ctx: Context) {
         loadBitmap(ev.overlayPath)?.let { bmp ->
             val scaled = Bitmap.createScaledBitmap(bmp, W, H, true)
             val overlay = BitmapOverlay.createStaticBitmapOverlay(scaled, StaticOverlaySettings.Builder().build())
-            clipEffects += OverlayEffect(ImmutableList.of(overlay))
+            clipEffects += OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
         }
         val rushDurationUs = durationUs(rush)
         val clip = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VarOrga 360 · Var Organisation</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2E7BBF">
+<link rel="icon" href="img/logo-symbole.png">
+<style>
+  :root {
+    --bleu: #2E7BBF; --bleu-texte: #5A9EB9; --turquoise: #2C9C9E; --vert: #8CCB3E; --jaune: #F2D43A;
+    --degrade: linear-gradient(90deg, var(--jaune), var(--vert), var(--turquoise), var(--bleu));
+    --fond: #F7FAFB; --texte: #24323A; --gris: #6E7F88; --ligne: #D6E3E8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body::before { content: ""; display: block; height: 5px; background: var(--degrade); }
+  header { padding: 18px 16px 8px; text-align: center; }
+  header .logo { width: min(320px, 80%); height: auto; }
+  header .marque { color: var(--bleu-texte); font-weight: 700; letter-spacing: .12em; font-size: 13px; text-transform: uppercase; margin-top: 6px; }
+  header h1 { margin: 6px 0 0; font-size: 22px; font-weight: 650; color: var(--bleu); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  .seule { max-width: 420px; margin: 0 auto; }
+  .cadre { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 14px; overflow: hidden; }
+  .cadre iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .bouton { display: block; text-align: center; margin: 14px 0 0; padding: 14px; border-radius: 12px; background: var(--degrade); color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.35); text-decoration: none; font-weight: 700; font-size: 17px; }
+  .bouton.second { background: #fff; border: 1px solid var(--ligne); color: var(--bleu); text-shadow: none; font-weight: 500; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .grille a { color: var(--gris); font-size: 13px; text-decoration: none; display: block; margin-top: 6px; text-align: center; }
+  .message { text-align: center; color: var(--gris); padding: 40px 10px; line-height: 1.5; }
+  .attente { width: 34px; height: 34px; border: 3px solid var(--ligne); border-top-color: var(--turquoise); border-radius: 50%; margin: 0 auto 16px; animation: tourne 1s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
+  footer a { color: var(--gris); }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="img/logo-complet.png" alt="Var Organisation">
+  <div class="marque">VarOrga 360</div>
+  <h1 id="titre">Votre vidéo</h1>
+</header>
+<main id="contenu"><div class="message"><div class="attente"></div>Chargement…</div></main>
+<footer>Vidéo réalisée par <a href="https://www.var-organisation.fr">Var Organisation</a></footer>
+
+<script src="config.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const ev = q.get("e"), vid = q.get("v");
+  const zone = document.getElementById("contenu");
+  const titre = document.getElementById("titre");
+
+  const lecteur = id => `https://drive.google.com/file/d/${id}/preview`;
+  const telecharger = id => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
+
+  function message(html) { zone.innerHTML = `<div class="message">${html}</div>`; }
+
+  async function api(params) {
+    const r = await fetch(window.VARORGA360_API + "?" + new URLSearchParams(params));
+    return r.json();
+  }
+
+  async function uneVideo() {
+    const d = await api({ e: ev, v: vid });
+    if (d.event) titre.textContent = d.event;
+    if (!d.ready) {
+      message(`<div class="attente"></div>Votre vidéo est en route.<br>Elle apparaîtra ici automatiquement dans quelques minutes.<br><br>Gardez cette page ouverte ou revenez plus tard avec le même lien.`);
+      setTimeout(uneVideo, 20000);
+      return;
+    }
+    const id = d.video.fileId;
+    zone.innerHTML = `
+      <div class="seule">
+        <div class="cadre"><iframe src="${lecteur(id)}" allow="autoplay" allowfullscreen></iframe></div>
+        <a class="bouton" href="${telecharger(id)}">Télécharger ma vidéo</a>
+        <a class="bouton second" href="?e=${encodeURIComponent(ev)}">Voir toutes les vidéos de l'événement</a>
+      </div>`;
+  }
+
+  async function galerie() {
+    const d = await api({ e: ev });
+    if (!d.event) { message("Cette galerie n'existe pas ou n'a pas encore de vidéo."); return; }
+    titre.textContent = d.event;
+    if (!d.videos.length) { message("Aucune vidéo pour l'instant. Revenez un peu plus tard."); return; }
+    zone.innerHTML = `<div class="grille">${d.videos.map(v => `
+      <div>
+        <div class="cadre"><iframe src="${lecteur(v.fileId)}" loading="lazy" allowfullscreen></iframe></div>
+        <a href="${telecharger(v.fileId)}">Télécharger</a>
+      </div>`).join("")}</div>`;
+  }
+
+  if (!window.VARORGA360_API) message("Galerie pas encore configurée.");
+  else if (!ev) message("Lien incomplet. Scannez à nouveau le QR code.");
+  else (vid ? uneVideo() : galerie()).catch(() => message("Impossible de charger la vidéo. Vérifiez votre connexion et rechargez la page."));
+</script>
+</body>
+</html>

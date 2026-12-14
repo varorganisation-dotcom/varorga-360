@@ -1,0 +1,223 @@
+package fr.varorganisation.booth360
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Réglages d'un événement. Les images et la musique sont copiées dans le dossier de l'événement. */
+data class EventConfig(
+    var id: String = Ids.newId(8),
+    var name: String = "Nouvel événement",
+    var date: String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date()),
+    var durationSec: Int = 10,          // durée de tournage (5 à 15 s)
+    var countdownSec: Int = 3,
+    var profile: String = SpeedProfiles.CLASSIQUE,
+    var fps: Int = 120,                 // 240, 120, 60 ou 30 (repli automatique si non supporté)
+    var frontCamera: Boolean = false,
+    var overlayPath: String? = null,    // cadre PNG transparent 1080x1920
+    var introPath: String? = null,      // image de début 1080x1920
+    var outroPath: String? = null,      // image de fin 1080x1920
+    var music: String = MusicChoice.ON_BOOTH, // id d'un morceau de la réserve, "" = aucune, "borne" = choix sur la borne
+    var introMs: Long = 2000,
+    var outroMs: Long = 2500,
+) {
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("date", date)
+        put("durationSec", durationSec); put("countdownSec", countdownSec)
+        put("profile", profile); put("fps", fps); put("frontCamera", frontCamera)
+        put("overlayPath", overlayPath); put("introPath", introPath)
+        put("outroPath", outroPath); put("music", music)
+        put("introMs", introMs); put("outroMs", outroMs)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject) = EventConfig(
+            id = o.getString("id"),
+            name = o.optString("name", "Événement"),
+            date = o.optString("date", ""),
+            durationSec = o.optInt("durationSec", 10),
+            countdownSec = o.optInt("countdownSec", 3),
+            profile = o.optString("profile", SpeedProfiles.CLASSIQUE),
+            fps = o.optInt("fps", 120),
+            frontCamera = o.optBoolean("frontCamera", false),
+            overlayPath = o.optStringOrNull("overlayPath"),
+            introPath = o.optStringOrNull("introPath"),
+            outroPath = o.optStringOrNull("outroPath"),
+            music = o.optString("music", MusicChoice.ON_BOOTH),
+            introMs = o.optLong("introMs", 2000),
+            outroMs = o.optLong("outroMs", 2500),
+        )
+    }
+}
+
+/** Une musique de la réserve. */
+data class Track(val id: String, val name: String, val path: String)
+
+/** Choix de musique d'un événement : aucune, un morceau de la réserve, ou choix sur la borne. */
+object MusicChoice {
+    const val NONE = ""
+    const val ON_BOOTH = "borne"
+}
+
+/** Une vidéo finale enregistrée sur le téléphone. */
+data class VideoRecord(
+    val id: String,
+    val eventId: String,
+    val eventName: String,
+    val eventDate: String,
+    val path: String,
+    val createdAt: Long,
+    var uploaded: Boolean = false,
+    var driveFileId: String? = null,
+    var lastError: String? = null,
+) {
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("eventId", eventId); put("eventName", eventName)
+        put("eventDate", eventDate); put("path", path); put("createdAt", createdAt)
+        put("uploaded", uploaded); put("driveFileId", driveFileId); put("lastError", lastError)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject) = VideoRecord(
+            id = o.getString("id"),
+            eventId = o.getString("eventId"),
+            eventName = o.optString("eventName"),
+            eventDate = o.optString("eventDate"),
+            path = o.getString("path"),
+            createdAt = o.optLong("createdAt"),
+            uploaded = o.optBoolean("uploaded"),
+            driveFileId = o.optStringOrNull("driveFileId"),
+            lastError = o.optStringOrNull("lastError"),
+        )
+    }
+}
+
+fun JSONObject.optStringOrNull(key: String): String? =
+    if (isNull(key) || !has(key)) null else optString(key).ifBlank { null }
+
+object Ids {
+    private const val CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
+    fun newId(n: Int) = (1..n).map { CHARS.random() }.joinToString("")
+}
+
+/** Stockage local (fichiers JSON dans la mémoire de l'appli). Thread-safe grossièrement via synchronized. */
+object Store {
+    private fun eventsFile(ctx: Context) = File(ctx.filesDir, "events.json")
+    private fun videosFile(ctx: Context) = File(ctx.filesDir, "videos.json")
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("booth360", Context.MODE_PRIVATE)
+
+    fun eventDir(ctx: Context, eventId: String) = File(ctx.filesDir, "events/$eventId").apply { mkdirs() }
+
+    /** Dossier des vidéos : stockage de l'appli sur le téléphone (Android/data/fr.varorganisation.booth360/files/Movies). */
+    fun videoDir(ctx: Context, eventId: String) =
+        File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES), eventId).apply { mkdirs() }
+
+    fun tmpDir(ctx: Context) = File(ctx.cacheDir, "rush").apply { mkdirs() }
+
+    // ---------- Événements ----------
+    @Synchronized
+    fun events(ctx: Context): MutableList<EventConfig> {
+        val f = eventsFile(ctx)
+        if (!f.exists()) return mutableListOf()
+        val arr = JSONArray(f.readText())
+        return (0 until arr.length()).map { EventConfig.fromJson(arr.getJSONObject(it)) }.toMutableList()
+    }
+
+    @Synchronized
+    fun saveEvent(ctx: Context, ev: EventConfig) {
+        val list = events(ctx)
+        val i = list.indexOfFirst { it.id == ev.id }
+        if (i >= 0) list[i] = ev else list.add(0, ev)
+        eventsFile(ctx).writeText(JSONArray(list.map { it.toJson() }).toString())
+    }
+
+    @Synchronized
+    fun deleteEvent(ctx: Context, id: String) {
+        val list = events(ctx).filter { it.id != id }
+        eventsFile(ctx).writeText(JSONArray(list.map { it.toJson() }).toString())
+        if (activeEventId(ctx) == id) setActiveEvent(ctx, null)
+    }
+
+    fun event(ctx: Context, id: String?) = events(ctx).firstOrNull { it.id == id }
+
+    fun activeEventId(ctx: Context): String? = prefs(ctx).getString("activeEvent", null)
+    fun setActiveEvent(ctx: Context, id: String?) = prefs(ctx).edit().putString("activeEvent", id).apply()
+
+    // ---------- Vidéos ----------
+    @Synchronized
+    fun videos(ctx: Context): MutableList<VideoRecord> {
+        val f = videosFile(ctx)
+        if (!f.exists()) return mutableListOf()
+        val arr = JSONArray(f.readText())
+        return (0 until arr.length()).map { VideoRecord.fromJson(arr.getJSONObject(it)) }.toMutableList()
+    }
+
+    @Synchronized
+    fun saveVideo(ctx: Context, v: VideoRecord) {
+        val list = videos(ctx)
+        val i = list.indexOfFirst { it.id == v.id }
+        if (i >= 0) list[i] = v else list.add(0, v)
+        videosFile(ctx).writeText(JSONArray(list.map { it.toJson() }).toString())
+    }
+
+    // ---------- Bibliothèque de musiques (10 max, stockées sur le téléphone, utilisables sans réseau) ----------
+    const val MAX_TRACKS = 10
+    private fun musicFile(ctx: Context) = File(ctx.filesDir, "music.json")
+    fun musicDir(ctx: Context) = File(ctx.filesDir, "music").apply { mkdirs() }
+
+    @Synchronized
+    fun tracks(ctx: Context): MutableList<Track> {
+        val f = musicFile(ctx)
+        if (!f.exists()) return mutableListOf()
+        val arr = JSONArray(f.readText())
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+            .map { Track(it.getString("id"), it.getString("name"), it.getString("path")) }
+            .filter { File(it.path).exists() }.toMutableList()
+    }
+
+    @Synchronized
+    fun saveTracks(ctx: Context, list: List<Track>) {
+        musicFile(ctx).writeText(JSONArray(list.map {
+            JSONObject().put("id", it.id).put("name", it.name).put("path", it.path)
+        }).toString())
+    }
+
+    fun track(ctx: Context, id: String?) = tracks(ctx).firstOrNull { it.id == id }
+
+    // ---------- Réglages généraux ----------
+    const val DEFAULT_GALLERY = "https://varorganisation-dotcom.github.io/varorga-360/"
+
+    /** Adresse de l'API Apps Script (…/exec). */
+    fun apiUrl(ctx: Context) = prefs(ctx).getString("apiUrl", "") ?: ""
+    /** Code secret partagé avec l'Apps Script. */
+    fun apiSecret(ctx: Context) = prefs(ctx).getString("apiSecret", "") ?: ""
+    /** Adresse de la galerie web (celle mise dans les QR codes). */
+    fun galleryUrl(ctx: Context) = prefs(ctx).getString("galleryUrl", DEFAULT_GALLERY) ?: DEFAULT_GALLERY
+    /** Envoi uniquement en wifi (sinon wifi + 4G/5G). */
+    fun wifiOnly(ctx: Context) = prefs(ctx).getBoolean("wifiOnly", false)
+
+    fun saveSettings(ctx: Context, api: String, secret: String, gallery: String, wifiOnly: Boolean) {
+        prefs(ctx).edit()
+            .putString("apiUrl", api.trim())
+            .putString("apiSecret", secret.trim())
+            .putString("galleryUrl", gallery.trim().ifBlank { DEFAULT_GALLERY })
+            .putBoolean("wifiOnly", wifiOnly)
+            .apply()
+    }
+
+    fun guestLink(ctx: Context, eventId: String, videoId: String): String {
+        val base = galleryUrl(ctx)
+        val sep = if (base.contains("?")) "&" else "?"
+        return "${base}${sep}e=$eventId&v=$videoId"
+    }
+
+    fun eventLink(ctx: Context, eventId: String): String {
+        val base = galleryUrl(ctx)
+        val sep = if (base.contains("?")) "&" else "?"
+        return "${base}${sep}e=$eventId"
+    }
+}

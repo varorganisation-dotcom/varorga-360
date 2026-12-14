@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Couleurs Var Organisation (tirées du logo) -->
+    <color name="ic_bg">#FFFFFF</color>
+    <color name="vo_bleu">#2E7BBF</color>
+    <color name="vo_bleu_texte">#5A9EB9</color>
+    <color name="vo_turquoise">#2C9C9E</color>
+    <color name="vo_vert">#8CCB3E</color>
+    <color name="vo_jaune">#F2D43A</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Booth" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">@color/vo_bleu</item>
+        <item name="colorPrimaryDark">#1F5C91</item>
+        <item name="colorAccent">@color/vo_turquoise</item>
+    </style>
+
+    <style name="Theme.Booth.Fullscreen" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="colorAccent">@color/vo_turquoise</item>
+    </style>
+</resources>

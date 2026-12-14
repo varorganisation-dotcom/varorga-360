@@ -53,7 +53,7 @@
 
   const lecteur = id => `https://drive.google.com/file/d/${id}/preview`;
   // Lecture directe du fichier (immédiate) ; si le navigateur refuse, lecteur Google Drive en secours.
-  const video = (id, auto) => `<video src="${telecharger(id)}" controls playsinline preload="metadata" ${auto ? "autoplay muted loop" : ""}
+  const video = (id, auto) => `<video src="${telecharger(id)}" crossorigin="anonymous" controls playsinline preload="metadata" ${auto ? "autoplay muted loop" : ""}
       onerror="this.outerHTML='<iframe src=&quot;${lecteur(id)}&quot; allow=&quot;autoplay&quot; allowfullscreen></iframe>'"></video>`;
   const telecharger = id => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
 

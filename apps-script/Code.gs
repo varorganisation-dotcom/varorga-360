@@ -79,6 +79,12 @@ function doPost(e) {
     if (p.action === 'done') {
       var file = DriveApp.getFileById(p.fileId);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      // Doublons (deux envois partis en même temps) : on ne garde que celui-ci
+      var parents = file.getParents();
+      if (parents.hasNext()) {
+        var same = parents.next().getFilesByName(file.getName());
+        while (same.hasNext()) { var o = same.next(); if (o.getId() !== file.getId()) o.setTrashed(true); }
+      }
       return json_({ ok: true });
     }
 
@@ -87,6 +93,9 @@ function doPost(e) {
     if (p.action === 'events.save') return json_(saveEvent_(p.event));
     if (p.action === 'events.delete') return json_(deleteEvent_(p.id));
     if (p.action === 'asset.put') return json_(putAsset_(p));
+    if (p.action === 'videos.list') return json_(listVideos_(p.eventId));
+    if (p.action === 'videos.delete') return json_(deleteVideos_(p.eventId, p.fileIds || []));
+    if (p.action === 'video.put') return json_(putVideo_(p));
     if (p.action === 'asset.get') {
       var blob = DriveApp.getFileById(p.fileId).getBlob();
       return json_({ ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
@@ -108,6 +117,11 @@ function doGet(e) {
   var eventId = cleanId_(e.parameter.e);
   var videoId = cleanId_(e.parameter.v);
   if (!eventId) return json_({ ok: false, error: 'événement manquant' });
+  // Galerie fermée par l'organisateur (interrupteur « Partager avec un lien »)
+  var conf = readEvents_().filter(function (x) { return x.id === eventId; })[0];
+  if (conf && conf.shareEnabled === false) return json_({ ok: false, ferme: true, error: 'galerie fermée' });
+  // Compteurs envoyés par la galerie : téléchargement, WhatsApp, partage
+  if (e.parameter.compte) { incStat_(eventId, String(e.parameter.compte).replace(/[^a-z]/g, '')); return json_({ ok: true }); }
   var folder = findEventFolder_(eventId);
   if (!folder) return json_({ ok: true, event: null, videos: [], ready: false });
 
@@ -116,6 +130,12 @@ function doGet(e) {
     var it = folder.getFilesByName(videoId + '.mp4');
     if (!it.hasNext()) return json_({ ok: true, event: title, ready: false });
     var f = it.next();
+    // Vidéo transmise directement (2 Mo) : lecture immédiate, sans attendre le traitement de Google Drive
+    if (e.parameter.data && f.getSize() < 15000000) {
+      incStat_(eventId, 'vues');
+      return json_({ ok: true, event: title, ready: true, video: { id: videoId, fileId: f.getId() },
+        mime: 'video/mp4', data: Utilities.base64Encode(f.getBlob().getBytes()) });
+    }
     return json_({ ok: true, event: title, ready: true, video: { id: videoId, fileId: f.getId() } });
   }
 
@@ -128,6 +148,8 @@ function doGet(e) {
     list.push({ id: file.getName().replace(/\.mp4$/i, ''), fileId: file.getId(), date: file.getDateCreated().getTime() });
   }
   list.sort(function (a, b) { return b.date - a.date; });
+  var vus = {};
+  list = list.filter(function (v) { if (vus[v.id]) return false; vus[v.id] = true; return true; });
   return json_({ ok: true, event: title, videos: list });
 }
 
@@ -166,7 +188,8 @@ function listEvents_() {
   var list = readEvents_();
   var counts = videoCounts_();
   var known = {};
-  list.forEach(function (ev) { var c = counts[ev.id] || {}; ev.videoCount = c.n || 0; ev.folderId = c.folderId || null; known[ev.id] = true; });
+  var stats = allStats_();
+  list.forEach(function (ev) { var c = counts[ev.id] || {}; ev.videoCount = c.n || 0; ev.folderId = c.folderId || null; ev.stats = stats[ev.id] || {}; known[ev.id] = true; });
   // Événements créés avant la synchronisation : connus seulement par leur dossier de vidéos.
   var folders = rootFolder_().getFolders();
   while (folders.hasNext()) {
@@ -184,7 +207,7 @@ function saveEvent_(ev) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     ev.id = cleanId_(ev.id);
-    delete ev.videoCount; delete ev.fromFolder; delete ev.folderId;
+    delete ev.videoCount; delete ev.fromFolder; delete ev.folderId; delete ev.stats;
     var list = readEvents_();
     var i = list.map(function (x) { return x.id; }).indexOf(ev.id);
     if (i >= 0 && (list[i].updatedAt || 0) > (ev.updatedAt || 0)) return { ok: true, kept: list[i] }; // la version du serveur est plus récente
@@ -217,6 +240,60 @@ function putAsset_(p) {
   var blob = Utilities.newBlob(Utilities.base64Decode(p.data), p.mime || 'image/png', name);
   var file = folder.createFile(blob);
   return { ok: true, fileId: file.getId() };
+}
+
+// ---------------- Vidéos (espace organisateur) ----------------
+function listVideos_(eventId) {
+  var folder = findEventFolder_(eventId);
+  if (!folder) return { ok: true, videos: [] };
+  var out = [], files = folder.getFilesByType('video/mp4');
+  while (files.hasNext()) {
+    var f = files.next();
+    out.push({ id: f.getName().replace(/\.mp4$/i, ''), fileId: f.getId(), size: f.getSize(), date: f.getDateCreated().getTime(),
+      pret: f.getSharingAccess() === DriveApp.Access.ANYONE_WITH_LINK });
+  }
+  out.sort(function (a, b) { return b.date - a.date; });
+  return { ok: true, videos: out, folderId: folder.getId() };
+}
+
+function deleteVideos_(eventId, fileIds) {
+  var folder = findEventFolder_(eventId);
+  if (!folder) return { ok: false, error: 'dossier introuvable' };
+  var n = 0;
+  fileIds.forEach(function (id) {
+    var f = DriveApp.getFileById(id), parents = f.getParents();
+    // Sécurité : on ne supprime que des vidéos de ce dossier d'événement
+    if (parents.hasNext() && parents.next().getId() === folder.getId()) { f.setTrashed(true); n++; }
+  });
+  return { ok: true, supprimees: n };
+}
+
+function putVideo_(p) {
+  var folder = eventFolder_(p.eventId, p.eventName, p.eventDate);
+  var id = cleanId_(p.videoId) || Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+  var f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(p.data), 'video/mp4', id + '.mp4'));
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { ok: true, fileId: f.getId() };
+}
+
+// ---------------- Compteurs (vues, téléchargements, partages) ----------------
+function incStat_(eventId, cle) {
+  if (!cle) return;
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(5000); } catch (e) { return; }
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var k = 'stat_' + cleanId_(eventId);
+    var o = JSON.parse(props.getProperty(k) || '{}');
+    o[cle] = (o[cle] || 0) + 1;
+    props.setProperty(k, JSON.stringify(o));
+  } finally { lock.releaseLock(); }
+}
+
+function allStats_() {
+  var all = PropertiesService.getScriptProperties().getProperties(), out = {};
+  Object.keys(all).forEach(function (k) { if (k.indexOf('stat_') === 0) { try { out[k.slice(5)] = JSON.parse(all[k]); } catch (e) {} } });
+  return out;
 }
 
 // ---------------- Connexion par mail ----------------

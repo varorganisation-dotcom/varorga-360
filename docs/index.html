@@ -33,6 +33,21 @@
   @keyframes tourne { to { transform: rotate(360deg); } }
   footer { text-align: center; color: var(--gris); font-size: 12px; padding: 0 16px 30px; }
   footer a { color: var(--gris); }
+  .vignette { position: relative; display: block; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #22313A; }
+  .vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vignette b { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 22px; }
+  .partages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .partages .bouton { font-size: 15px; }
+  /* Diaporama grand écran */
+  body.diapo { background: #000; overflow: hidden; }
+  body.diapo::before, body.diapo header, body.diapo footer { display: none; }
+  body.diapo main { max-width: none; padding: 0; }
+  #ecran { position: fixed; inset: 0; background: #000; display: grid; place-items: center; }
+  #ecran video { height: 100vh; max-width: 100vw; object-fit: contain; }
+  #coin { position: fixed; right: 24px; bottom: 24px; background: #fff; border-radius: 14px; padding: 12px; text-align: center; font: 600 14px system-ui; color: #17405F; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  #coin canvas { display: block; width: 170px; height: 170px; image-rendering: pixelated; margin-bottom: 6px; }
+  #nomdiapo { position: fixed; left: 24px; top: 20px; color: #fff; font: 700 26px system-ui; text-shadow: 0 2px 8px #000; }
+  #plein { position: fixed; left: 24px; bottom: 24px; opacity: .6; }
 </style>
 </head>
 <body>
@@ -45,17 +60,20 @@
 <footer>Vidéo réalisée par <a href="https://www.var-organisation.fr">Var Organisation</a></footer>
 
 <script src="config.js"></script>
+<script src="js/qrcode.js"></script>
 <script>
   const q = new URLSearchParams(location.search);
   const ev = q.get("e"), vid = q.get("v");
   const zone = document.getElementById("contenu");
   const titre = document.getElementById("titre");
 
-  const lecteur = id => `https://drive.google.com/file/d/${id}/preview`;
-  // Lecture directe du fichier (immédiate) ; si le navigateur refuse, lecteur Google Drive en secours.
-  const video = (id, auto) => `<video src="${telecharger(id)}" crossorigin="anonymous" controls playsinline preload="metadata" ${auto ? "autoplay muted loop" : ""}
-      onerror="this.outerHTML='<iframe src=&quot;${lecteur(id)}&quot; allow=&quot;autoplay&quot; allowfullscreen></iframe>'"></video>`;
-  const telecharger = id => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
+  const lecteur_ = id => `https://drive.google.com/file/d/${id}/preview`;
+const telecharger = id => `https://drive.usercontent.google.com/download?id=${id}&export=download`;
+
+  // Compteurs (téléchargements, WhatsApp, partages) pour les statistiques de l'organisateur
+  function compter(type) { if (ev && window.VARORGA360_API) fetch(window.VARORGA360_API + "?" + new URLSearchParams({ e: ev, compte: type })).catch(() => {}); }
+  const vignette = id => `https://drive.google.com/thumbnail?id=${id}&sz=w500`;
+  const FERME = "Cette galerie est fermée pour le moment.<br>Revenez plus tard ou contactez l'organisateur.";
 
   function message(html) { zone.innerHTML = `<div class="message">${html}</div>`; }
 
@@ -66,6 +84,7 @@
 
   async function uneVideo() {
     const d = await api({ e: ev, v: vid });
+    if (d.ferme) { message(FERME); return; }
     if (d.event) titre.textContent = d.event.replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
     if (!d.ready) {
       message(`<div class="attente"></div>Votre vidéo est en route.<br>Elle apparaîtra ici automatiquement dans quelques minutes.<br><br>Gardez cette page ouverte ou revenez plus tard avec le même lien.`);
@@ -75,33 +94,114 @@
     const id = d.video.fileId;
     zone.innerHTML = `
       <div class="seule">
-        <div class="cadre">${video(id, true)}</div>
-        <a class="bouton" href="${telecharger(id)}">Télécharger ma vidéo</a>
-        <p class="astuce" style="text-align:center;color:var(--gris);font-size:13px;margin:8px 0 0">Le téléchargement démarre tout seul.<br>Sur iPhone : touchez « Télécharger », puis ouvrez la vidéo et choisissez Partager › Enregistrer la vidéo.</p>
+        <div class="cadre" id="lecteur"><div class="message" style="color:#fff;padding-top:60%"><div class="attente"></div>Chargement de la vidéo…</div></div>
+        <a class="bouton" id="dl" href="${telecharger(id)}">Télécharger ma vidéo</a>
+        <p style="text-align:center;color:var(--gris);font-size:13px;margin:8px 0 0">Le téléchargement démarre tout seul.<br>Sur iPhone : touchez « Télécharger », puis ouvrez la vidéo et choisissez Partager › Enregistrer la vidéo.</p>
+        <div class="partages">
+          <a class="bouton second" id="wa" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="bouton second" id="part" href="#">Partager…</a>
+        </div>
         <a class="bouton second" href="?e=${encodeURIComponent(ev)}">Voir toutes les vidéos de l'événement</a>
       </div>`;
+    const lecteur = document.getElementById("lecteur"), dl = document.getElementById("dl");
+    const nom = "VarOrga360-" + vid + ".mp4";
+    const page = location.href;
+    document.getElementById("wa").href = "https://wa.me/?text=" + encodeURIComponent("Ma vidéo 360 : " + page);
+    document.getElementById("wa").onclick = () => compter("whatsapp");
+    let blob = null;
+    document.getElementById("part").onclick = async (e) => {
+      e.preventDefault(); compter("partage");
+      try {
+        // Partage du fichier vidéo lui-même quand le téléphone le permet (Instagram, Snapchat…), sinon du lien
+        const f = blob && new File([blob], nom, { type: "video/mp4" });
+        if (f && navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: "Ma vidéo 360" });
+        else if (navigator.share) await navigator.share({ title: "Ma vidéo 360", url: page });
+        else { await navigator.clipboard.writeText(page); alert("Lien copié"); }
+      } catch (err) {}
+    };
+    dl.onclick = () => compter("telechargement");
+    let lien = telecharger(id);
+    try {
+      // La vidéo est transmise par le serveur : lecture immédiate, sans attendre le traitement de Google Drive
+      const r = await api({ e: ev, v: vid, data: 1 });
+      if (!r.data) throw new Error("pas de données");
+      const bin = atob(r.data), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      blob = new Blob([u], { type: "video/mp4" });
+      lien = URL.createObjectURL(blob);
+      lecteur.innerHTML = `<video src="${lien}" controls playsinline autoplay muted loop></video>`;
+      dl.href = lien; dl.download = nom;
+    } catch (e) {
+      lecteur.innerHTML = `<iframe src="${lecteur_(id)}" allow="autoplay" allowfullscreen></iframe>`;
+    }
     // Téléchargement automatique, une seule fois par vidéo (pas à chaque rechargement de la page)
     const cle = "vo360-dl-" + vid;
     if (!localStorage.getItem(cle)) {
       localStorage.setItem(cle, "1");
+      compter("telechargement");
       setTimeout(() => {
         const a = document.createElement("a");
-        a.href = telecharger(id); a.download = "VarOrga360-" + vid + ".mp4";
+        a.href = lien; a.download = nom;
         document.body.appendChild(a); a.click(); a.remove();
-      }, 1200);
+      }, 800);
     }
   }
 
   async function galerie() {
     const d = await api({ e: ev });
+    if (d.ferme) { message(FERME); return; }
     if (!d.event) { message("Cette galerie n'existe pas ou n'a pas encore de vidéo."); return; }
     titre.textContent = d.event.replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
     if (!d.videos.length) { message("Aucune vidéo pour l'instant. Revenez un peu plus tard."); return; }
     zone.innerHTML = `<div class="grille">${d.videos.map(v => `
       <div>
-        <div class="cadre">${video(v.fileId, false)}</div>
-        <a href="${telecharger(v.fileId)}">Télécharger</a>
+        <a class="vignette" href="?e=${encodeURIComponent(ev)}&v=${encodeURIComponent(v.id)}"><img src="${vignette(v.fileId)}" alt="" loading="lazy" onerror="this.style.display='none'"><b>▶</b></a>
+        <a href="?e=${encodeURIComponent(ev)}&v=${encodeURIComponent(v.id)}">Voir et télécharger</a>
       </div>`).join("")}</div>`;
+    setTimeout(() => galerie().catch(() => {}), 60000); // nouvelles vidéos de la soirée
+  }
+
+  /** Diaporama pour un grand écran ou une télé : vidéos de la soirée en boucle + QR code de la galerie. */
+  async function diaporama() {
+    document.body.classList.add("diapo");
+    const lien = location.origin + location.pathname + "?e=" + encodeURIComponent(ev);
+    zone.innerHTML = `<div id="ecran"><div class="message" style="color:#fff"><div class="attente"></div>Chargement des vidéos…</div></div>
+      <div id="nomdiapo"></div>
+      <div id="coin"><canvas id="qr" width="170" height="170"></canvas>Vos vidéos ici</div>
+      <button id="plein" class="bouton second" style="padding:8px 14px;margin:0">Plein écran</button>`;
+    document.getElementById("plein").onclick = () => { document.documentElement.requestFullscreen?.(); document.getElementById("plein").style.display = "none"; };
+    const qr = qrcode(0, "M"); qr.addData(lien); qr.make();
+    const c = document.getElementById("qr"), g = c.getContext("2d"), n = qr.getModuleCount(), m = 2, t = c.width / (n + m * 2);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect(Math.floor((x + m) * t), Math.floor((y + m) * t), Math.ceil(t), Math.ceil(t));
+    let liste = [], i = 0, maj = 0;
+    const cache = {};
+    const ecran = document.getElementById("ecran");
+    async function suivante() {
+      if (!liste.length || Date.now() - maj > 120000) {
+        try {
+          const d = await api({ e: ev });
+          if (d.ferme) { ecran.innerHTML = `<div class="message" style="color:#fff">${FERME}</div>`; setTimeout(suivante, 60000); return; }
+          liste = d.videos || []; maj = Date.now(); i = 0;
+          if (d.event) document.getElementById("nomdiapo").textContent = d.event.replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
+        } catch (e) {}
+      }
+      if (!liste.length) { ecran.innerHTML = `<div class="message" style="color:#fff">Les premières vidéos arrivent bientôt…</div>`; setTimeout(suivante, 20000); return; }
+      const v = liste[i++ % liste.length];
+      try {
+        if (!cache[v.id]) {
+          const r = await api({ e: ev, v: v.id, data: 1 });
+          const bin = atob(r.data), u = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+          cache[v.id] = URL.createObjectURL(new Blob([u], { type: "video/mp4" }));
+        }
+        const video = document.createElement("video");
+        video.src = cache[v.id]; video.muted = true; video.autoplay = true; video.playsInline = true;
+        video.onended = suivante; video.onerror = () => setTimeout(suivante, 1000);
+        ecran.innerHTML = ""; ecran.appendChild(video);
+      } catch (e) { setTimeout(suivante, 3000); }
+    }
+    suivante();
   }
 
   if (!window.VARORGA360_API) message("Galerie pas encore configurée.");
@@ -109,7 +209,7 @@
     document.getElementById("titre").textContent = "Galerie";
     message('Scannez le QR code de votre événement pour voir les vidéos.<br><br><a class="bouton second" href="admin.html" style="max-width:280px;margin:0 auto">Espace organisateur</a>');
   }
-  else (vid ? uneVideo() : galerie()).catch(() => message("Impossible de charger la vidéo. Vérifiez votre connexion et rechargez la page."));
+  else (q.get("diapo") ? diaporama() : vid ? uneVideo() : galerie()).catch(() => message("Impossible de charger la vidéo. Vérifiez votre connexion et rechargez la page."));
 </script>
 </body>
 </html>

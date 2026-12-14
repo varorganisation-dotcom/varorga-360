@@ -5,74 +5,144 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Espace organisateur · VarOrga 360</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#2E7BBF">
+<meta name="theme-color" content="#1F4E79">
 <link rel="icon" href="img/logo-symbole.png">
 <style>
   :root {
     --bleu: #2E7BBF; --bleu-texte: #5A9EB9; --turquoise: #2C9C9E; --vert: #8CCB3E; --jaune: #F2D43A;
-    --degrade: linear-gradient(90deg, var(--jaune), var(--vert), var(--turquoise), var(--bleu));
-    --fond: #F7FAFB; --texte: #24323A; --gris: #6E7F88; --ligne: #D6E3E8; --rouge: #C8473D;
+    --nuit: #17405F; --degrade: linear-gradient(90deg, var(--jaune), var(--vert), var(--turquoise), var(--bleu));
+    --fond: #F3F6F8; --texte: #24323A; --gris: #6E7F88; --ligne: #DCE5EA; --rouge: #C8473D; --actif: #E8F2F9;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
-  body::before { content: ""; display: block; height: 5px; background: var(--degrade); }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--ligne); flex-wrap: wrap; }
-  header img { height: 46px; }
-  header h1 { font-size: 18px; color: var(--bleu); margin: 0; flex: 1; }
-  main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 60px; }
-  button, .btn { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--ligne); background: #fff; color: var(--bleu); padding: 9px 14px; text-decoration: none; display: inline-block; }
+  a { color: var(--bleu); }
+  /* Barre du haut */
+  .haut { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: var(--nuit); color: #fff; }
+  .haut::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; background: var(--degrade); }
+  .haut .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: #fff; text-decoration: none; }
+  .haut .marque img { height: 34px; background: #fff; border-radius: 8px; padding: 3px; }
+  .haut .evt { font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .04em; font-size: 14px; }
+  .haut .espace { flex: 1; }
+  .haut button { background: rgba(255,255,255,.12); color: #fff; border: 0; }
+  .haut button:hover { background: rgba(255,255,255,.22); }
+  .moi { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .moi .rond { width: 30px; height: 30px; border-radius: 50%; background: var(--degrade); display: grid; place-items: center; font-weight: 700; }
+  button, .btn { font: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--ligne); background: #fff; color: var(--bleu); padding: 8px 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
   button:hover, .btn:hover { border-color: var(--bleu-texte); }
   .primaire { background: var(--degrade); color: #fff; border: 0; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
   .danger { color: var(--rouge); }
-  .barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  input[type=text], input[type=date], input[type=number], select { font: inherit; padding: 9px 10px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; }
+  /* Mise en page événement */
+  .cadre { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 58px); }
+  nav.cote { background: #fff; border-right: 1px solid var(--ligne); padding: 12px 10px; position: sticky; top: 58px; height: calc(100vh - 58px); overflow-y: auto; }
+  nav.cote .retour { display: block; padding: 8px 10px; color: var(--texte); text-decoration: none; font-size: 14px; cursor: pointer; }
+  nav.cote h4 { font-size: 12px; letter-spacing: .06em; color: var(--gris); margin: 18px 10px 6px; }
+  nav.cote a.item { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; color: var(--texte); text-decoration: none; cursor: pointer; font-size: 14.5px; border-left: 3px solid transparent; }
+  nav.cote a.item:hover { background: var(--fond); }
+  nav.cote a.item.actif { background: var(--actif); border-left-color: var(--bleu); color: var(--bleu); font-weight: 600; }
+  nav.cote .ico { width: 20px; text-align: center; }
+  main.contenu { padding: 22px 26px 80px; max-width: 1400px; }
+  h1.titre { font-size: 26px; font-weight: 500; margin: 0 0 18px; }
+  /* Cartes de chiffres */
+  .chiffres { display: grid; grid-template-columns: 1.1fr 1.3fr 1.2fr; gap: 16px; margin-bottom: 22px; }
+  .bloc { background: #fff; border: 1px solid var(--ligne); border-radius: 12px; padding: 16px 18px; }
+  .bloc .ligne { display: flex; justify-content: space-around; text-align: center; }
+  .bloc .ligne div span { display: block; color: var(--gris); font-size: 14px; }
+  .bloc .ligne div b { display: block; font-size: 26px; font-weight: 500; margin-top: 6px; }
+  .bloc .pied { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; color: var(--gris); }
+  .bloc .pied a { cursor: pointer; }
+  .interrupteur { position: relative; width: 44px; height: 24px; display: inline-block; }
+  .interrupteur input { opacity: 0; width: 0; height: 0; }
+  .interrupteur span { position: absolute; inset: 0; background: #C9D3D9; border-radius: 24px; transition: .2s; cursor: pointer; }
+  .interrupteur span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .interrupteur input:checked + span { background: var(--turquoise); }
+  .interrupteur input:checked + span::before { transform: translateX(20px); }
+  .lienbox { display: flex; gap: 8px; margin-top: 10px; }
+  .lienbox div { flex: 1; border: 1px solid var(--ligne); border-radius: 8px; padding: 9px 10px; font-size: 13px; color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Barre d'outils */
+  .outils { display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--ligne); padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .outils .nom { display: flex; align-items: center; gap: 12px; font-size: 18px; flex: 1; min-width: 260px; }
+  .outils .nom span { cursor: pointer; }
+  .outils .nom .sep { width: 1px; height: 26px; background: var(--ligne); }
+  .outil { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 10px; border: 0; background: none; color: var(--texte); font-size: 14px; border-radius: 8px; }
+  .outil:hover { background: #fff; }
+  .outil .i { font-size: 22px; line-height: 1; }
+  /* Grille de vidéos */
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .media { position: relative; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; background: #22313A; cursor: pointer; }
+  .media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .media .attente { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 13px; text-align: center; padding: 10px; }
+  .media input { position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; accent-color: var(--bleu); cursor: pointer; }
+  .media .ouvrir { position: absolute; bottom: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; font-size: 15px; }
+  .media .heure { position: absolute; bottom: 10px; left: 10px; color: #fff; font-size: 12px; text-shadow: 0 1px 3px #000; }
+  .media .lecture { position: absolute; inset: 0; display: grid; place-items: center; }
+  .media .lecture b { width: 54px; height: 54px; border-radius: 12px; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; font-size: 22px; }
+  /* Liste des événements */
+  .page { max-width: 1200px; margin: 0 auto; padding: 22px 20px 60px; }
+  .barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
   .onglets button.actif { background: var(--bleu); color: #fff; border-color: var(--bleu); }
-  input[type=text], input[type=date], input[type=password], input[type=number], select { font: inherit; padding: 9px 10px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; }
-  .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-  .carte { background: #fff; border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; }
-  .carte h3 { margin: 0 0 4px; color: var(--bleu); font-size: 17px; }
-  .carte .meta { color: var(--gris); font-size: 13px; margin-bottom: 10px; line-height: 1.5; }
-  .carte .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .carte .actions button, .carte .actions .btn { padding: 6px 10px; font-size: 13px; }
-  .pastille { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 12px; background: #EAF3F8; color: var(--bleu); margin-right: 4px; }
-  .message { text-align: center; color: var(--gris); padding: 40px 10px; }
-  .panneau { background: #fff; border: 1px solid var(--ligne); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
-  .panneau h2 { margin: 0 0 12px; font-size: 17px; color: var(--bleu-texte); }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .carte { background: #fff; border: 1px solid var(--ligne); border-radius: 14px; overflow: hidden; cursor: pointer; transition: box-shadow .15s; }
+  .carte:hover { box-shadow: 0 6px 22px rgba(23,64,95,.12); }
+  .carte .bandeau { height: 8px; background: var(--degrade); }
+  .carte .corps { padding: 14px 16px; }
+  .carte h3 { margin: 0 0 4px; color: var(--nuit); font-size: 17px; }
+  .carte .meta { color: var(--gris); font-size: 13px; line-height: 1.6; }
+  .pastille { display: inline-block; padding: 1px 9px; border-radius: 20px; font-size: 12px; background: var(--actif); color: var(--bleu); margin: 4px 4px 0 0; }
+  /* Réglages */
+  .panneau { background: #fff; border: 1px solid var(--ligne); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  .panneau h2 { margin: 0 0 12px; font-size: 17px; color: var(--nuit); }
   .champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 18px; }
   label.champ { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--gris); }
-  label.case { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-  .timeline { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 10px 0; }
+  label.case { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .timeline { display: flex; height: 36px; border-radius: 8px; overflow: hidden; margin: 10px 0; }
   .timeline div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.5); border-right: 2px solid #fff; overflow: hidden; white-space: nowrap; }
-  .bloc { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-  .bloc .pt { width: 12px; height: 28px; border-radius: 4px; }
-  .filtres { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
-  .filtre { text-align: center; font-size: 11px; color: var(--gris); cursor: pointer; border: 3px solid transparent; border-radius: 10px; padding: 3px; flex: 0 0 auto; }
-  .filtre.choisi { border-color: var(--bleu); }
-  .filtre .apercu { width: 72px; height: 120px; border-radius: 6px; background: url("img/exemple-filtre.svg") center/cover; }
-  .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .moment { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .moment .pt { width: 12px; height: 28px; border-radius: 4px; }
+  .filtres { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
+  .filtre { text-align: center; font-size: 12px; color: var(--gris); cursor: pointer; border: 3px solid transparent; border-radius: 10px; padding: 4px; }
+  .filtre.choisi { border-color: var(--bleu); color: var(--bleu); font-weight: 600; }
+  .filtre .apercu { aspect-ratio: 9/16; border-radius: 6px; background: url("img/exemple-filtre.svg") center/cover; margin-bottom: 4px; }
+  .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
   .image { border: 1px dashed var(--ligne); border-radius: 10px; padding: 10px; text-align: center; }
-  .image img { max-width: 100%; max-height: 200px; display: block; margin: 6px auto; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 50% / 16px 16px; }
-  .fond { position: fixed; inset: 0; background: rgba(20,30,40,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .image img { max-width: 100%; max-height: 220px; display: block; margin: 6px auto; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 50% / 16px 16px; }
+  .enregistrer { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--fond) 30%); padding: 16px 0 6px; display: flex; gap: 10px; align-items: center; }
+  .note { font-size: 13px; color: var(--gris); }
+  .barres div { display: flex; align-items: center; gap: 10px; margin: 5px 0; font-size: 13px; }
+  .barres i { display: block; height: 16px; border-radius: 4px; background: var(--degrade); }
+  /* Fenêtres */
+  .fond { position: fixed; inset: 0; background: rgba(15,30,42,.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
   .fond.ouvert { display: flex; }
-  .boite { background: #fff; border-radius: 16px; padding: 20px; max-width: 440px; width: 100%; text-align: center; }
-  .boite canvas { width: 230px; height: 230px; image-rendering: pixelated; }
+  .boite { background: #fff; border-radius: 16px; padding: 20px; max-width: 460px; width: 100%; text-align: center; max-height: 92vh; overflow-y: auto; }
+  .boite canvas { width: 220px; height: 220px; image-rendering: pixelated; }
   .boite .lien { font-size: 12px; color: var(--gris); word-break: break-all; margin: 8px 0 12px; }
   .boite .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--texte); color: #fff; padding: 10px 18px; border-radius: 10px; display: none; z-index: 20; }
-  .note { font-size: 13px; color: var(--gris); }
+  .boite textarea { width: 100%; height: 90px; font: 12px monospace; border: 1px solid var(--ligne); border-radius: 8px; padding: 8px; }
+  .lecteur { width: min(380px, 90vw); aspect-ratio: 9/16; background: #000; border-radius: 12px; overflow: hidden; }
+  .lecteur video, .lecteur iframe { width: 100%; height: 100%; border: 0; object-fit: contain; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--nuit); color: #fff; padding: 10px 18px; border-radius: 10px; display: none; z-index: 20; }
+  .message { text-align: center; color: var(--gris); padding: 40px 10px; }
+  @media (max-width: 860px) {
+    .cadre { grid-template-columns: 1fr; }
+    nav.cote { position: static; height: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+    nav.cote h4 { display: none; }
+    .chiffres { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <img src="img/logo-complet.png" alt="Var Organisation">
-  <h1>VarOrga 360 · Espace organisateur</h1>
-  <span id="etat" class="note"></span>
-  <button id="deconnexion" style="display:none">Se déconnecter</button>
-</header>
-<main id="page"><div class="message">Chargement…</div></main>
+<div class="haut">
+  <a class="marque" onclick="accueil()" style="cursor:pointer"><img src="img/logo-symbole.png" alt="">VarOrga 360</a>
+  <span class="evt" id="h-evt"></span>
+  <span class="espace"></span>
+  <span id="h-actions"></span>
+  <span class="moi" id="moi" style="display:none"><span class="rond" id="moi-rond"></span><span id="moi-mail"></span><button id="deconnexion">Se déconnecter</button></span>
+</div>
+<div id="app"><div class="message">Chargement…</div></div>
 
-<div class="fond" id="partage"><div class="boite">
-  <h3 id="p-titre" style="margin:0 0 10px;color:var(--bleu)"></h3>
-  <canvas id="p-qr" width="230" height="230"></canvas>
+<div class="fond" id="f-partage"><div class="boite">
+  <h3 id="p-titre" style="margin:0 0 10px;color:var(--nuit)"></h3>
+  <canvas id="p-qr" width="220" height="220"></canvas>
   <div class="lien" id="p-lien"></div>
   <div class="actions">
     <button id="p-copier">Copier le lien</button>
@@ -82,8 +152,22 @@
     <button id="p-natif">Partager…</button>
     <a class="btn" id="p-ouvrir" target="_blank" rel="noopener">Ouvrir la galerie</a>
   </div>
-  <p><button onclick="fermer()">Fermer</button></p>
+  <p><button onclick="fermer('f-partage')">Fermer</button></p>
 </div></div>
+
+<div class="fond" id="f-integrer"><div class="boite">
+  <h3 style="margin:0 0 10px;color:var(--nuit)">Intégrer la galerie dans un site</h3>
+  <p class="note">Copie ce code dans une page de var-organisation.fr ou du site du client.</p>
+  <textarea id="i-code" readonly></textarea>
+  <p><button id="i-copier" class="primaire">Copier le code</button> <button onclick="fermer('f-integrer')">Fermer</button></p>
+</div></div>
+
+<div class="fond" id="f-lecteur" onclick="if(event.target.id==='f-lecteur')fermerLecteur()"><div>
+  <div class="lecteur" id="l-zone"></div>
+  <p style="text-align:center"><a class="btn" id="l-dl" target="_blank" rel="noopener">Télécharger</a> <button onclick="fermerLecteur()">Fermer</button></p>
+</div></div>
+
+<input type="file" id="televerser" accept="video/mp4" multiple style="display:none">
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
@@ -98,6 +182,10 @@ let session = localStorage.getItem("vo360-session") || "";
 let monEmail = localStorage.getItem("vo360-email") || "";
 let evenements = [];
 let onglet = "avenir";
+let courant = null;      // événement ouvert (copie de travail)
+let section = "tableau";
+let videos = [];
+let choisies = new Set();
 
 // ---------- Mêmes réglages que l'appli ----------
 const TYPES = { N: ["Normal", "#2C9C9E"], R: ["Ralenti", "#2E7BBF"], L: ["Ralenti léger", "#7FB2DE"], A: ["Accéléré", "#E0B800"] };
@@ -119,15 +207,18 @@ function vitesse(t, fps) { return t === "R" ? ralenti(fps) : t === "L" ? Math.ma
 function parseBlocs(s) { return String(s || "").split(",").map(p => p.split(":")).filter(k => k.length === 2 && TYPES[k[0]] && +k[1] > 0).map(k => [k[0], +k[1]]); }
 function modele(cle, d) { return MODELES[cle][1].map(([t, f]) => [t, Math.round(f * d * 2) / 2]); }
 function blocs(ev) { const b = parseBlocs(ev.timeline); return b.length ? b : modele(ev.profile in MODELES ? ev.profile : "classique", ev.durationSec || 10); }
-function nouvelId(n) { const c = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; const a = crypto.getRandomValues(new Uint32Array(n)); for (const x of a) s += c[x % c.length]; return s; }
+function nouvelId(n) { const c = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (const x of crypto.getRandomValues(new Uint32Array(n))) s += c[x % c.length]; return s; }
 function aujourdhui() { return new Date().toISOString().slice(0, 10); }
-function dateFr(iso) { if (!iso) return "sans date"; const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }); }
+function dateFr(iso, court) { if (!iso) return "sans date"; const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString("fr-FR", court ? { day: "numeric", month: "long", year: "numeric" } : { weekday: "short", day: "numeric", month: "long", year: "numeric" }); }
 function lienGalerie(id) { return GALERIE + "?e=" + encodeURIComponent(id); }
+function vignette(fileId) { return `https://drive.google.com/thumbnail?id=${fileId}&sz=w400`; }
+function lienDl(fileId) { return `https://drive.usercontent.google.com/download?id=${fileId}&export=download`; }
 
 function nouvelEvenement() {
   return { id: nouvelId(8), name: "Nouvel événement", date: aujourdhui(), durationSec: 10, countdownSec: 3, profile: "classique", fps: 120,
     frontCamera: true, camV2: true, music: "borne", introMs: 2000, outroMs: 2500, timeline: "", filter: "aucun", boomerang: false,
-    text: "", textDate: false, textTop: false, guestChoice: false, attract: true, overlayId: null, introId: null, outroId: null, updatedAt: 0 };
+    text: "", textDate: false, textTop: false, guestChoice: false, attract: true, overlayId: null, introId: null, outroId: null,
+    shareEnabled: true, updatedAt: 0 };
 }
 
 // ---------- Serveur ----------
@@ -137,24 +228,33 @@ async function appel(action, donnees = {}) {
   if (!j.ok) throw new Error(j.error || "refus du serveur");
   return j;
 }
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2800); }
+function fermer(id) { $("#" + id).classList.remove("ouvert"); }
 
-function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2600); }
+async function enregistrer(ev, silencieux) {
+  const e = { ...ev }; delete e.videoCount; delete e.fromFolder; delete e.folderId; delete e.stats;
+  e.updatedAt = Date.now();
+  await appel("events.save", { event: e });
+  ev.updatedAt = e.updatedAt;
+  const i = evenements.findIndex(x => x.id === ev.id);
+  if (i >= 0) evenements[i] = { ...evenements[i], ...e }; else evenements.push({ ...e, videoCount: 0, stats: {} });
+  if (!silencieux) toast("Enregistré. Le téléphone le recevra à sa prochaine synchronisation.");
+}
 
 // ---------- Connexion (adresse mail + code reçu par mail) ----------
 function ecranConnexion(erreur) {
-  $("#deconnexion").style.display = "none";
-  $("#etat").textContent = "";
-  $("#page").innerHTML = `<div class="panneau" style="max-width:420px;margin:40px auto">
+  $("#moi").style.display = "none"; $("#h-evt").textContent = ""; $("#h-actions").innerHTML = "";
+  $("#app").innerHTML = `<div class="page"><div class="panneau" style="max-width:420px;margin:40px auto">
     <h2>Connexion</h2>
     <p class="note">Entre ton adresse mail : tu reçois un code à 6 chiffres. Tu restes connecté 30 jours sur cet ordinateur.</p>
     <input type="text" id="email" style="width:100%" placeholder="adresse@mail.fr" value="${esc(monEmail)}" autocomplete="email">
     <p style="color:var(--rouge)" id="err">${esc(erreur || "")}</p>
-    <button class="primaire" id="envoyer" style="width:100%">Recevoir mon code</button>
+    <button class="primaire" id="envoyer" style="width:100%;justify-content:center">Recevoir mon code</button>
     <div id="etape2" style="display:none;margin-top:16px">
       <p class="note" id="info"></p>
       <input type="text" id="code" style="width:100%;font-size:22px;letter-spacing:6px;text-align:center" inputmode="numeric" maxlength="6" placeholder="······">
-      <button class="primaire" id="valider" style="width:100%;margin-top:10px">Se connecter</button>
-    </div></div>`;
+      <button class="primaire" id="valider" style="width:100%;margin-top:10px;justify-content:center">Se connecter</button>
+    </div></div></div>`;
   $("#envoyer").onclick = async () => {
     const email = $("#email").value.trim();
     $("#err").textContent = ""; $("#envoyer").disabled = true; $("#envoyer").textContent = "Envoi…";
@@ -162,12 +262,12 @@ function ecranConnexion(erreur) {
       const r = await appel("auth.request", { email });
       monEmail = email; localStorage.setItem("vo360-email", email);
       if (r.attente) {
-        $("#page").innerHTML = `<div class="panneau" style="max-width:420px;margin:40px auto"><h2>Demande envoyée</h2>
-          <p>Ton adresse n'a pas encore accès. Une demande a été envoyée à Var Organisation : dès qu'elle est acceptée, reviens ici et entre à nouveau ton adresse.</p>
-          <button onclick="ecranConnexion()">Retour</button></div>`;
+        $("#app").innerHTML = `<div class="page"><div class="panneau" style="max-width:420px;margin:40px auto"><h2>Demande envoyée</h2>
+          <p>Ton adresse n'a pas encore accès. Une demande a été envoyée à Var Organisation : dès qu'elle est acceptée, reviens ici.</p>
+          <button onclick="ecranConnexion()">Retour</button></div></div>`;
         return;
       }
-      $("#etape2").style.display = ""; $("#info").textContent = "Code envoyé à " + email + " (pense à regarder les indésirables).";
+      $("#etape2").style.display = ""; $("#info").textContent = "Code envoyé à " + email + " (regarde aussi les indésirables).";
       $("#envoyer").textContent = "Renvoyer un code"; $("#envoyer").disabled = false; $("#code").focus();
     } catch (e) { $("#err").textContent = e.message; $("#envoyer").disabled = false; $("#envoyer").textContent = "Recevoir mon code"; }
   };
@@ -187,78 +287,204 @@ $("#deconnexion").onclick = async () => {
 };
 
 async function charger() {
-  $("#etat").textContent = "Chargement…";
   const j = await appel("events.list");
   evenements = j.events.filter(e => !e.deleted);
-  $("#deconnexion").style.display = "";
-  $("#etat").textContent = monEmail;
-  liste();
+  $("#moi").style.display = ""; $("#moi-mail").textContent = monEmail; $("#moi-rond").textContent = (monEmail[0] || "V").toUpperCase();
+  const h = location.hash.match(/^#e=([a-z0-9]+)(?:\/(\w+))?/);
+  if (h && evenements.find(e => e.id === h[1])) ouvrir(h[1], h[2]); else accueil();
 }
 
-// ---------- Liste / historique ----------
-function liste() {
+// ---------- Liste des événements ----------
+function accueil() {
+  courant = null; history.replaceState(null, "", location.pathname);
+  $("#h-evt").textContent = ""; $("#h-actions").innerHTML = "";
   const auj = aujourdhui();
-  const filtre = (($("#recherche") || {}).value || "").toLowerCase();
+  const filtre = ((document.getElementById("recherche") || {}).value || "").toLowerCase();
   let l = evenements.filter(e => (e.name + " " + e.date).toLowerCase().includes(filtre));
   if (onglet === "avenir") l = l.filter(e => !e.date || e.date >= auj).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   else if (onglet === "passes") l = l.filter(e => e.date && e.date < auj).sort((a, b) => b.date.localeCompare(a.date));
   else l = l.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const total = evenements.reduce((s, e) => s + (e.videoCount || 0), 0);
-
-  const page = $("#page");
-  const valeurRecherche = filtre;
-  page.innerHTML = `
+  $("#app").innerHTML = `<div class="page">
+    <h1 class="titre">Mes événements</h1>
     <div class="barre">
       <button class="primaire" id="nouveau">+ Nouvel événement</button>
-      <span class="onglets">
-        <button data-o="avenir">À venir</button><button data-o="passes">Historique</button><button data-o="tous">Tous</button>
-      </span>
-      <input type="text" id="recherche" placeholder="Rechercher…" value="${esc(valeurRecherche)}">
+      <span class="onglets"><button data-o="avenir">À venir</button> <button data-o="passes">Historique</button> <button data-o="tous">Tous</button></span>
+      <input type="text" id="recherche" placeholder="Rechercher…" value="${esc(filtre)}">
       <button id="actualiser">⟳ Actualiser</button>
       <span class="note">${evenements.length} événements · ${total} vidéos</span>
     </div>
-    <div class="cartes">${l.map(carte).join("") || `<div class="message">Aucun événement ici.</div>`}</div>
-    <p class="note">Les événements créés ici apparaissent sur le téléphone à sa prochaine synchronisation (à l'ouverture de l'appli, ou bouton « Synchroniser avec le PC »).</p>`;
-  page.querySelectorAll(".onglets button").forEach(b => { b.classList.toggle("actif", b.dataset.o === onglet); b.onclick = () => { onglet = b.dataset.o; liste(); }; });
-  $("#nouveau").onclick = () => editer(nouvelEvenement());
-  $("#actualiser").onclick = () => charger().catch(e => toast(e.message));
-  $("#recherche").oninput = () => { const pos = $("#recherche").selectionStart; liste(); const r = $("#recherche"); r.focus(); r.setSelectionRange(pos, pos); };
-  page.querySelectorAll("[data-action]").forEach(b => b.onclick = () => action(b.dataset.action, b.dataset.id));
-}
-
-function carte(e) {
-  const b = blocs(e).map(([t]) => TYPES[t][0]).join(" › ");
-  const f = (FILTRES.find(x => x[0] === e.filter) || FILTRES[0])[1];
-  return `<div class="carte">
-    <h3>${esc(e.name)}</h3>
-    <div class="meta">${esc(dateFr(e.date))}<br>
+    <div class="cartes">${l.map(e => `<div class="carte" data-id="${e.id}"><div class="bandeau"></div><div class="corps">
+      <h3>${esc(e.name)}</h3><div class="meta">${esc(dateFr(e.date))}<br>
       <span class="pastille">${e.videoCount || 0} vidéo${(e.videoCount || 0) > 1 ? "s" : ""}</span>
-      ${e.fromFolder ? `<span class="pastille">créé sur le téléphone (ancien)</span>` : `<span class="pastille">${esc(b)}</span>`}
-      ${e.boomerang ? `<span class="pastille">boomerang</span>` : ""}${e.filter && e.filter !== "aucun" ? `<span class="pastille">${esc(f)}</span>` : ""}
-    </div>
-    <div class="actions">
-      <button data-action="partager" data-id="${e.id}">Partager</button>
-      <a class="btn" href="${lienGalerie(e.id)}" target="_blank" rel="noopener">Galerie</a>
-      ${e.folderId ? `<a class="btn" href="https://drive.google.com/drive/folders/${e.folderId}" target="_blank" rel="noopener">Dossier Drive</a>` : ""}
-      <button data-action="modifier" data-id="${e.id}">Modifier</button>
-      <button data-action="dupliquer" data-id="${e.id}">Dupliquer</button>
-      <button class="danger" data-action="supprimer" data-id="${e.id}">Supprimer</button>
-    </div></div>`;
+      <span class="pastille">${(e.stats && e.stats.telechargement) || 0} téléchargement(s)</span>
+      ${e.shareEnabled === false ? `<span class="pastille" style="background:#FBE9E7;color:var(--rouge)">galerie fermée</span>` : ""}
+      ${e.fromFolder ? `<span class="pastille">ancien événement du téléphone</span>` : ""}</div></div></div>`).join("") || `<div class="message">Aucun événement ici.</div>`}</div>
+    <p class="note">Les événements créés ici arrivent sur le téléphone à sa prochaine synchronisation (ouverture de l'appli ou bouton « Synchroniser avec le PC »).</p></div>`;
+  document.querySelectorAll(".onglets button").forEach(b => { b.classList.toggle("actif", b.dataset.o === onglet); b.onclick = () => { onglet = b.dataset.o; accueil(); }; });
+  $("#nouveau").onclick = async () => {
+    const ev = nouvelEvenement();
+    const nom = prompt("Nom de l'événement", ""); if (nom === null) return;
+    ev.name = nom.trim() || "Nouvel événement";
+    try { await enregistrer(ev, true); ouvrir(ev.id, "borne"); } catch (e) { toast(e.message); }
+  };
+  $("#actualiser").onclick = () => charger().catch(e => toast(e.message));
+  $("#recherche").oninput = () => { const p = $("#recherche").selectionStart; accueil(); const r = $("#recherche"); r.focus(); r.setSelectionRange(p, p); };
+  document.querySelectorAll(".carte").forEach(c => c.onclick = () => ouvrir(c.dataset.id));
 }
 
-async function action(a, id) {
+// ---------- Événement : menu de gauche ----------
+const MENU = [
+  ["", [["tableau", "▦", "Tableau de bord"]]],
+  ["BASIQUE", [["borne", "◉", "Expérience de la borne"], ["vitesse", "⏱", "Effets de vitesse"], ["musique", "♪", "Musique"]]],
+  ["AVANCÉ", [["ecrans", "▭", "Éditeur d'écrans"], ["filtres", "◐", "Filtres et effets"], ["texte", "T", "Texte sur la vidéo"]]],
+  ["PARTAGE", [["partage", "⇪", "Paramètres de partage"], ["stats", "▮▮", "Statistiques"]]],
+];
+
+function ouvrir(id, sec) {
   const e = evenements.find(x => x.id === id);
-  if (!e) return;
-  if (a === "partager") partager(e);
-  if (a === "modifier") editer(structuredClone(e.fromFolder ? { ...nouvelEvenement(), id: e.id, name: e.name, date: e.date } : e));
-  if (a === "dupliquer") {
-    const c = { ...structuredClone(e), id: nouvelId(8), name: e.name + " (copie)", fromFolder: undefined, videoCount: 0, folderId: null };
-    editer(c);
+  courant = structuredClone(e.fromFolder ? { ...nouvelEvenement(), id: e.id, name: e.name, date: e.date, videoCount: e.videoCount, stats: e.stats, folderId: e.folderId } : e);
+  section = sec || "tableau"; videos = []; choisies = new Set();
+  $("#h-evt").textContent = courant.name;
+  $("#h-actions").innerHTML = `<button id="h-partager">⇪ Partager</button> <a class="btn" style="background:rgba(255,255,255,.12);color:#fff;border:0" href="${lienGalerie(courant.id)}" target="_blank" rel="noopener">↗ Galerie</a>`;
+  $("#h-partager").onclick = () => partager(courant);
+  $("#app").innerHTML = `<div class="cadre"><nav class="cote" id="menu"></nav><main class="contenu" id="zone"></main></div>`;
+  dessinerMenu();
+  afficher();
+}
+
+function dessinerMenu() {
+  $("#menu").innerHTML = `<a class="retour" onclick="accueil()">‹ Retour aux événements</a>` + MENU.map(([t, items]) =>
+    (t ? `<h4>${t}</h4>` : "") + items.map(([k, i, n]) => `<a class="item ${k === section ? "actif" : ""}" data-s="${k}"><span class="ico">${i}</span>${n}</a>`).join("")).join("");
+  document.querySelectorAll("[data-s]").forEach(a => a.onclick = () => { section = a.dataset.s; dessinerMenu(); afficher(); });
+}
+
+function afficher() {
+  history.replaceState(null, "", "#e=" + courant.id + "/" + section);
+  ({ tableau, borne, vitesse: pageVitesse, musique, ecrans, filtres: pageFiltres, texte, partage: pagePartage, stats: pageStats })[section]();
+}
+
+// ---------- Tableau de bord ----------
+async function tableau() {
+  const s = courant.stats || {};
+  const z = $("#zone");
+  z.innerHTML = `<h1 class="titre">Tableau de bord</h1>
+    <div class="chiffres">
+      <div class="bloc"><div class="ligne"><div><span>Vidéos</span><b id="n-videos">${courant.videoCount || 0}</b></div><div><span>Vues</span><b>${s.vues || 0}</b></div></div>
+        <div class="pied"><span></span><a onclick="section='stats';dessinerMenu();afficher()">Statistiques →</a></div></div>
+      <div class="bloc"><div class="ligne"><div><span>Téléchargements</span><b>${s.telechargement || 0}</b></div><div><span>WhatsApp</span><b>${s.whatsapp || 0}</b></div><div><span>Partages</span><b>${s.partage || 0}</b></div></div>
+        <div class="pied"><span>${(s.whatsapp || 0) + (s.partage || 0)} partages au total</span><a onclick="partager(courant)">Partager →</a></div></div>
+      <div class="bloc"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-weight:500">Partager avec un lien</b>
+        <span><label class="interrupteur"><input type="checkbox" id="t-lien" ${courant.shareEnabled !== false ? "checked" : ""}><span></span></label> <span id="t-etat">${courant.shareEnabled !== false ? "Oui" : "Non"}</span></span></div>
+        <div class="lienbox"><div id="t-lien-txt">${courant.shareEnabled !== false ? "🔗 " + esc(lienGalerie(courant.id)) : "🔗 Le lien de l'événement est désactivé."}</div><button onclick="partager(courant)" title="Partager">⇪</button></div></div>
+    </div>
+    <div class="outils">
+      <div class="nom"><span id="o-nom">${esc(courant.name)} ✎</span><span class="sep"></span><span id="o-date">${esc(dateFr(courant.date, true))} ✎</span></div>
+      <button class="outil" id="o-tout"><span class="i">⤓</span>Tout télécharger</button>
+      <button class="outil" id="o-tele"><span class="i">⤒</span>Téléverser</button>
+      <button class="outil" id="o-integ"><span class="i">&lt;/&gt;</span>Intégrer</button>
+      <button class="outil" id="o-stats"><span class="i">▮▮</span>Statistiques</button>
+      <button class="outil" id="o-diapo"><span class="i">▶</span>Diaporama</button>
+      <button class="outil" id="o-part"><span class="i">⇪</span>Partager</button>
+      <button class="outil danger" id="o-sup"><span class="i">🗑</span>Supprimer l'événement</button>
+    </div>
+    <div class="barre"><button id="o-tous">☐ Sélectionner tout</button><span id="o-sel"></span></div>
+    <div class="grille" id="grille"><div class="message">Chargement des vidéos…</div></div>`;
+
+  $("#t-lien").onchange = async () => {
+    courant.shareEnabled = $("#t-lien").checked;
+    try { await enregistrer(courant, true); toast(courant.shareEnabled ? "Galerie ouverte" : "Galerie fermée : le lien ne montre plus les vidéos"); tableau(); } catch (e) { toast(e.message); }
+  };
+  $("#o-nom").onclick = async () => { const n = prompt("Nom de l'événement", courant.name); if (!n) return; courant.name = n.trim(); await enregistrer(courant); $("#h-evt").textContent = courant.name; tableau(); };
+  $("#o-date").onclick = async () => { const d = prompt("Date (AAAA-MM-JJ)", courant.date); if (!d) return; courant.date = d.trim(); await enregistrer(courant); tableau(); };
+  $("#o-tout").onclick = () => telechargerTout(videos.filter(v => v.pret));
+  $("#o-tele").onclick = () => $("#televerser").click();
+  $("#o-integ").onclick = integrer;
+  $("#o-stats").onclick = () => { section = "stats"; dessinerMenu(); afficher(); };
+  $("#o-diapo").onclick = () => window.open(lienGalerie(courant.id) + "&diapo=1", "_blank");
+  $("#o-part").onclick = () => partager(courant);
+  $("#o-sup").onclick = async () => {
+    if (!confirm(`Supprimer « ${courant.name} » ? Les vidéos restent sur le Drive.`)) return;
+    try { await appel("events.delete", { id: courant.id }); evenements = evenements.filter(e => e.id !== courant.id); toast("Événement supprimé"); accueil(); } catch (e) { toast(e.message); }
+  };
+  $("#o-tous").onclick = () => { if (choisies.size === videos.length) choisies.clear(); else videos.forEach(v => choisies.add(v.fileId)); grille(); };
+
+  try {
+    const r = await appel("videos.list", { eventId: courant.id });
+    videos = r.videos; courant.videoCount = videos.filter(v => v.pret).length;
+    if ($("#n-videos")) $("#n-videos").textContent = courant.videoCount;
+  } catch (e) { videos = []; toast(e.message); }
+  grille();
+}
+
+function grille() {
+  const g = $("#grille"); if (!g) return;
+  const sel = $("#o-sel");
+  sel.innerHTML = choisies.size ? `${choisies.size} sélectionnée(s) · <button id="s-dl">⤓ Télécharger</button> <button id="s-sup" class="danger">🗑 Supprimer</button>` : "";
+  $("#o-tous").textContent = (choisies.size && choisies.size === videos.length ? "☑" : "☐") + " Sélectionner tout";
+  if (choisies.size) {
+    $("#s-dl").onclick = () => telechargerTout(videos.filter(v => choisies.has(v.fileId)));
+    $("#s-sup").onclick = async () => {
+      if (!confirm(`Supprimer ${choisies.size} vidéo(s) ? Elles partent dans la corbeille du Drive.`)) return;
+      try { await appel("videos.delete", { eventId: courant.id, fileIds: [...choisies] }); toast("Vidéos supprimées"); choisies.clear(); tableau(); } catch (e) { toast(e.message); }
+    };
   }
-  if (a === "supprimer") {
-    if (!confirm(`Supprimer « ${e.name} » ? Les vidéos restent sur le Drive.`)) return;
-    try { await appel("events.delete", { id }); toast("Événement supprimé"); await charger(); } catch (err) { toast(err.message); }
+  if (!videos.length) { g.innerHTML = `<div class="message">Pas encore de vidéo pour cet événement.</div>`; return; }
+  g.innerHTML = videos.map(v => `<div class="media" data-f="${v.fileId}">
+      <div class="attente">${v.pret ? "" : "envoi en cours…"}</div>
+      ${v.pret ? `<img src="${vignette(v.fileId)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ""}
+      ${v.pret ? `<div class="lecture"><b>▶</b></div>` : ""}
+      <input type="checkbox" ${choisies.has(v.fileId) ? "checked" : ""}>
+      <span class="heure">${new Date(v.date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · ${(v.size / 1e6).toFixed(1)} Mo</span>
+      <a class="ouvrir" href="${lienGalerie(courant.id)}&v=${v.id}" target="_blank" rel="noopener" title="Page de la vidéo">↗</a></div>`).join("");
+  g.querySelectorAll(".media").forEach(m => {
+    const f = m.dataset.f;
+    m.querySelector("input").onclick = (e) => { e.stopPropagation(); if (e.target.checked) choisies.add(f); else choisies.delete(f); grille(); };
+    m.querySelector(".ouvrir").onclick = (e) => e.stopPropagation();
+    m.onclick = () => lire(videos.find(v => v.fileId === f));
+  });
+}
+
+async function lire(v) {
+  $("#l-zone").innerHTML = `<div class="message" style="color:#fff">Chargement…</div>`;
+  $("#l-dl").href = lienDl(v.fileId);
+  $("#f-lecteur").classList.add("ouvert");
+  try {
+    const r = await (await fetch(API + "?" + new URLSearchParams({ e: courant.id, v: v.id, data: 1 }))).json();
+    if (!r.data) throw 0;
+    const bin = atob(r.data), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], { type: "video/mp4" }));
+    $("#l-zone").innerHTML = `<video src="${url}" controls autoplay loop playsinline></video>`;
+  } catch (e) {
+    $("#l-zone").innerHTML = `<iframe src="https://drive.google.com/file/d/${v.fileId}/preview" allow="autoplay" allowfullscreen></iframe>`;
   }
+}
+function fermerLecteur() { $("#l-zone").innerHTML = ""; fermer("f-lecteur"); }
+
+function telechargerTout(liste) {
+  if (!liste.length) { toast("Aucune vidéo à télécharger"); return; }
+  if (liste.length > 3 && !confirm(`Télécharger ${liste.length} vidéos ? Le navigateur peut demander d'autoriser plusieurs téléchargements.\n\nAstuce : pour tout récupérer d'un coup en .zip, ouvre le dossier Drive de l'événement et choisis Télécharger.`)) return;
+  liste.forEach((v, i) => setTimeout(() => { const a = document.createElement("a"); a.href = lienDl(v.fileId); a.click(); }, i * 700));
+  if (courant.folderId) toast("Téléchargements lancés. Dossier Drive : bouton ↗ Galerie > Drive.");
+}
+
+$("#televerser").onchange = async (e) => {
+  const fichiers = [...e.target.files]; e.target.value = "";
+  for (const [i, f] of fichiers.entries()) {
+    if (f.size > 40e6) { toast(`${f.name} : trop lourde (40 Mo max)`); continue; }
+    toast(`Envoi ${i + 1}/${fichiers.length} : ${f.name}…`);
+    const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(f); });
+    try { await appel("video.put", { eventId: courant.id, eventName: courant.name, eventDate: courant.date, videoId: nouvelId(10), data }); }
+    catch (err) { toast(err.message); }
+  }
+  toast("Vidéos ajoutées"); tableau();
+};
+
+function integrer() {
+  $("#i-code").value = `<iframe src="${lienGalerie(courant.id)}" style="width:100%;height:900px;border:0;border-radius:12px" allow="autoplay; fullscreen" title="Vidéos 360 : ${esc(courant.name)}"></iframe>`;
+  $("#i-copier").onclick = () => navigator.clipboard.writeText($("#i-code").value).then(() => toast("Code copié"));
+  $("#f-integrer").classList.add("ouvert");
 }
 
 // ---------- Partage ----------
@@ -266,7 +492,7 @@ function partager(e) {
   const lien = lienGalerie(e.id);
   const texte = `Retrouvez les vidéos 360 de « ${e.name} » : ${lien}`;
   $("#p-titre").textContent = e.name;
-  $("#p-lien").textContent = lien;
+  $("#p-lien").textContent = e.shareEnabled === false ? "⚠ La galerie est fermée : active « Partager avec un lien » dans le tableau de bord." : lien;
   const qr = qrcode(0, "M"); qr.addData(lien); qr.make();
   const c = $("#p-qr"), g = c.getContext("2d"), n = qr.getModuleCount(), m = 2, t = c.width / (n + m * 2);
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
@@ -278,71 +504,60 @@ function partager(e) {
   $("#p-natif").style.display = navigator.share ? "" : "none";
   $("#p-natif").onclick = () => navigator.share({ title: e.name, text: texte, url: lien }).catch(() => {});
   $("#p-ouvrir").href = lien;
-  $("#partage").classList.add("ouvert");
+  $("#f-partage").classList.add("ouvert");
 }
-function fermer() { $("#partage").classList.remove("ouvert"); }
-$("#partage").onclick = (ev) => { if (ev.target.id === "partage") fermer(); };
+$("#f-partage").onclick = (ev) => { if (ev.target.id === "f-partage") fermer("f-partage"); };
 
-// ---------- Édition ----------
-function editer(ev) {
-  let bl = blocs(ev);
-  const page = $("#page");
-  page.innerHTML = `
-    <div class="barre"><button id="retour">‹ Retour à la liste</button><strong style="color:var(--bleu)">${ev.updatedAt ? "Modifier l'événement" : "Nouvel événement"}</strong></div>
+// ---------- Pages de réglages ----------
+function pageReglages(titre, html, lire) {
+  $("#zone").innerHTML = `<h1 class="titre">${titre}</h1>${html}
+    <div class="enregistrer"><button class="primaire" id="r-ok">Enregistrer</button><span class="note" id="r-etat"></span></div>`;
+  $("#r-ok").onclick = async () => {
+    $("#r-etat").textContent = "Enregistrement…";
+    try { await lire(); await enregistrer(courant); $("#h-evt").textContent = courant.name; $("#r-etat").textContent = "✔ Enregistré"; }
+    catch (e) { $("#r-etat").textContent = "Erreur : " + e.message; }
+  };
+}
+const v = (id) => document.getElementById("f-" + id);
 
+function borne() {
+  const e = courant;
+  pageReglages("Expérience de la borne", `
     <div class="panneau"><h2>Événement</h2><div class="champs">
-      <label class="champ">Nom<input type="text" id="f-name"></label>
-      <label class="champ">Date<input type="date" id="f-date"></label>
-      <label class="champ">Durée de tournage : <b id="f-dur-v"></b><input type="range" id="f-dur" min="5" max="15"></label>
-      <label class="champ">Compte à rebours (s)<input type="number" id="f-cd" min="0" max="10"></label>
-      <label class="champ">Cadence demandée<select id="f-fps"><option>240</option><option>120</option><option>60</option><option>30</option></select></label>
-      <label class="champ">Musique<select id="f-music"><option value="borne">Choisie sur la borne</option><option value="">Pas de musique</option></select></label>
-    </div>
-    <label class="case"><input type="checkbox" id="f-front"> Caméra avant (selfie)</label></div>
+      <label class="champ">Nom<input type="text" id="f-name" value="${esc(e.name)}"></label>
+      <label class="champ">Date<input type="date" id="f-date" value="${esc(e.date || "")}"></label></div></div>
+    <div class="panneau"><h2>Tournage</h2><div class="champs">
+      <label class="champ">Durée de tournage : <b id="f-dur-v">${e.durationSec || 10} s</b><input type="range" id="f-dur" min="5" max="15" value="${e.durationSec || 10}"></label>
+      <label class="champ">Compte à rebours (secondes)<input type="number" id="f-cd" min="0" max="10" value="${e.countdownSec ?? 3}"></label>
+      <label class="champ">Cadence demandée (images par seconde)<select id="f-fps">${[240, 120, 60, 30].map(f => `<option ${f == (e.fps || 120) ? "selected" : ""}>${f}</option>`).join("")}</select></label></div>
+      <label class="case"><input type="checkbox" id="f-front" ${e.frontCamera !== false ? "checked" : ""}> Caméra avant (selfie)</label>
+      <p class="note">Le téléphone se replie tout seul sur la meilleure cadence qu'il accepte (caméra selfie : 30 i/s sur le Motorola).</p></div>
+    <div class="panneau"><h2>Invités</h2>
+      <label class="case"><input type="checkbox" id="f-choix" ${e.guestChoice ? "checked" : ""}> L'invité choisit son effet avant de tourner (soirée, ralenti, dynamique, boomerang)</label>
+      <label class="case"><input type="checkbox" id="f-attract" ${e.attract !== false ? "checked" : ""}> Écran d'attente animé après 30 s sans activité (vidéos de la soirée en boucle)</label></div>`,
+    () => Object.assign(courant, { name: v("name").value.trim() || "Événement", date: v("date").value, durationSec: +v("dur").value,
+      countdownSec: +v("cd").value, fps: +v("fps").value, frontCamera: v("front").checked, camV2: true, guestChoice: v("choix").checked, attract: v("attract").checked }));
+  v("dur").oninput = () => v("dur-v").textContent = v("dur").value + " s";
+}
 
-    <div class="panneau"><h2>Effets de vitesse</h2>
+function pageVitesse() {
+  let bl = blocs(courant);
+  pageReglages("Effets de vitesse", `
+    <div class="panneau"><h2>Minutage</h2>
+      <p class="note">Découpe le tournage (${courant.durationSec || 10} s) en moments, dans l'ordre que tu veux.</p>
       <div class="barre" id="modeles"></div>
-      <div class="timeline" id="tl"></div>
-      <div class="note" id="tl-resume"></div>
-      <div id="tl-blocs"></div>
-      <button id="tl-ajout">+ Ajouter un moment</button>
-      <label class="case"><input type="checkbox" id="f-boom"> Boomerang : la fin de la vidéo se rembobine (2,5 s)</label>
-      <label class="case"><input type="checkbox" id="f-choix"> L'invité choisit son effet avant de tourner</label></div>
-
-    <div class="panneau"><h2>Filtre couleur</h2><div class="filtres" id="filtres"></div></div>
-
-    <div class="panneau"><h2>Texte sur la vidéo</h2><div class="champs">
-      <label class="champ">Texte (vide = aucun)<input type="text" id="f-text" placeholder="Julie &amp; Marc, #GalaRotary…"></label></div>
-      <label class="case"><input type="checkbox" id="f-tdate"> Ajouter la date de l'événement</label>
-      <label class="case"><input type="checkbox" id="f-ttop"> Texte en haut (sinon en bas)</label></div>
-
-    <div class="panneau"><h2>Images (format vertical 1080 × 1920)</h2><div class="images" id="images"></div>
-      <div class="champs" style="margin-top:12px">
-        <label class="champ">Durée de l'image de début (s)<input type="number" id="f-introMs" min="0" max="10" step="0.5"></label>
-        <label class="champ">Durée de l'image de fin (s)<input type="number" id="f-outroMs" min="0" max="10" step="0.5"></label></div></div>
-
-    <div class="panneau"><h2>Borne</h2><label class="case"><input type="checkbox" id="f-attract"> Écran d'attente animé après 30 s sans activité</label></div>
-
-    <div class="barre"><button class="primaire" id="enregistrer">Enregistrer</button><button id="annuler">Annuler</button><span class="note" id="f-etat"></span></div>`;
-
-  const v = (id) => $("#f-" + id);
-  v("name").value = ev.name; v("date").value = ev.date || ""; v("dur").value = ev.durationSec || 10; v("cd").value = ev.countdownSec ?? 3;
-  v("fps").value = String(ev.fps || 120); v("front").checked = ev.frontCamera !== false;
-  if (ev.music && ev.music !== "borne") v("music").insertAdjacentHTML("beforeend", `<option value="${esc(ev.music)}">Morceau choisi sur le téléphone</option>`);
-  v("music").value = ev.music ?? "borne";
-  v("boom").checked = !!ev.boomerang; v("choix").checked = !!ev.guestChoice; v("text").value = ev.text || "";
-  v("tdate").checked = !!ev.textDate; v("ttop").checked = !!ev.textTop; v("attract").checked = ev.attract !== false;
-  v("introMs").value = (ev.introMs ?? 2000) / 1000; v("outroMs").value = (ev.outroMs ?? 2500) / 1000;
-  const majDuree = () => v("dur-v").textContent = v("dur").value + " s";
-  majDuree();
-
-  // Minutage
+      <div class="timeline" id="tl"></div><div class="note" id="tl-resume"></div>
+      <div id="tl-blocs"></div><button id="tl-ajout">+ Ajouter un moment</button></div>
+    <div class="panneau"><h2>Boomerang</h2>
+      <label class="case"><input type="checkbox" id="f-boom" ${courant.boomerang ? "checked" : ""}> La fin de la vidéo se rembobine (2,5 s)</label></div>`,
+    () => { courant.timeline = bl.map(([t, s]) => `${t}:${(+s).toFixed(1)}`).join(","); courant.boomerang = v("boom").checked; });
+  const fps = courant.fps || 120;
   function dessiner() {
-    const total = bl.reduce((s, b) => s + b[1], 0) || 1, fps = +v("fps").value;
+    const total = bl.reduce((s, b) => s + b[1], 0) || 1;
     $("#tl").innerHTML = bl.map(([t, s]) => `<div style="flex:${s};background:${TYPES[t][1]}">${TYPES[t][0]}</div>`).join("");
     const sortie = bl.reduce((s, [t, d]) => s + d / vitesse(t, fps), 0);
-    $("#tl-resume").textContent = `Tournage découpé : ${total} s → vidéo d'environ ${sortie.toFixed(1)} s (à ${fps} i/s, hors images de début et de fin). Les moments sont mis à l'échelle de la durée de tournage.`;
-    $("#tl-blocs").innerHTML = bl.map(([t, s], i) => `<div class="bloc"><span class="pt" style="background:${TYPES[t][1]}"></span>
+    $("#tl-resume").textContent = `Tournage découpé : ${total} s → vidéo d'environ ${sortie.toFixed(1)} s (à ${fps} i/s, hors images de début et de fin).`;
+    $("#tl-blocs").innerHTML = bl.map(([t, s], i) => `<div class="moment"><span class="pt" style="background:${TYPES[t][1]}"></span>
       <select data-i="${i}" class="b-type">${Object.entries(TYPES).map(([k, [n]]) => `<option value="${k}" ${k === t ? "selected" : ""}>${n}</option>`).join("")}</select>
       <input type="number" class="b-sec" data-i="${i}" value="${s}" min="0.5" max="15" step="0.5" style="width:80px"> s
       <button class="b-sup" data-i="${i}">✕</button></div>`).join("");
@@ -351,36 +566,47 @@ function editer(ev) {
     document.querySelectorAll(".b-sup").forEach(e => e.onclick = () => { if (bl.length > 1) { bl.splice(+e.dataset.i, 1); dessiner(); } });
   }
   $("#modeles").innerHTML = `<span class="note">Modèles :</span>` + Object.entries(MODELES).map(([k, [n]]) => `<button data-m="${k}">${n}</button>`).join("");
-  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { ev.profile = b.dataset.m; bl = modele(b.dataset.m, +v("dur").value); dessiner(); });
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { courant.profile = b.dataset.m; bl = modele(b.dataset.m, courant.durationSec || 10); dessiner(); });
   $("#tl-ajout").onclick = () => { bl.push(["N", 2]); dessiner(); };
-  v("fps").onchange = dessiner;
-  v("dur").oninput = () => {
-    majDuree();
-    const total = bl.reduce((s, b) => s + b[1], 0);
-    if (total > 0) bl = bl.map(([t, s]) => [t, Math.max(.5, Math.round(s * v("dur").value / total * 2) / 2)]);
-    dessiner();
-  };
   dessiner();
+}
 
-  // Filtres
-  let filtre = ev.filter || "aucun";
-  function filtres() {
-    $("#filtres").innerHTML = FILTRES.map(([id, n, css]) => `<div class="filtre ${id === filtre ? "choisi" : ""}" data-f="${id}"><div class="apercu" style="filter:${css}"></div>${n}</div>`).join("");
-    document.querySelectorAll("[data-f]").forEach(e => e.onclick = () => { filtre = e.dataset.f; filtres(); });
-  }
-  filtres();
+function musique() {
+  const m = courant.music ?? "borne";
+  pageReglages("Musique", `
+    <div class="panneau"><h2>Musique de la vidéo</h2>
+      <label class="case"><input type="radio" name="mu" value="borne" ${m === "borne" ? "checked" : ""}> Choisie sur la borne à chaque vidéo</label>
+      <label class="case"><input type="radio" name="mu" value="" ${m === "" ? "checked" : ""}> Pas de musique</label>
+      ${m && m !== "borne" ? `<label class="case"><input type="radio" name="mu" value="${esc(m)}" checked> Morceau choisi sur le téléphone</label>` : ""}
+      <p class="note">Les musiques (10 max) sont rangées dans le téléphone pour marcher sans réseau : on les ajoute depuis l'appli, « Musiques en réserve ».
+      Le son pendant le tournage (musique de la vidéo ou Spotify) se règle dans les réglages de l'appli.</p></div>`,
+    () => { courant.music = document.querySelector("input[name=mu]:checked").value; });
+}
 
-  // Images
-  const IMAGES = [["overlay", "Cadre / logo par-dessus (PNG transparent)"], ["intro", "Image de début"], ["outro", "Image de fin"]];
+function ecrans() {
+  const IMAGES = [["intro", "Écran de début", "Image affichée au début de la vidéo"], ["overlay", "Cadre / logo", "PNG transparent posé par-dessus la vidéo"], ["outro", "Écran de fin", "Image affichée à la fin de la vidéo"]];
   const nouvelles = {};
-  $("#images").innerHTML = IMAGES.map(([k, n]) => `<div class="image"><b>${n}</b><img id="img-${k}" alt="" style="display:none">
-    <div class="note" id="img-${k}-etat">${ev[k + "Id"] ? "chargement de l'aperçu…" : "aucune"}</div>
-    <input type="file" accept="image/*" id="img-${k}-fichier" style="display:none">
-    <button onclick="document.getElementById('img-${k}-fichier').click()">Choisir…</button>
-    <button id="img-${k}-retirer">Retirer</button></div>`).join("");
+  pageReglages("Éditeur d'écrans", `
+    <div class="panneau"><h2>Images (format vertical 1080 × 1920)</h2><div class="images">${IMAGES.map(([k, n, d]) => `<div class="image"><b>${n}</b><div class="note">${d}</div>
+      <img id="img-${k}" alt="" style="display:none"><div class="note" id="img-${k}-etat">${courant[k + "Id"] ? "chargement…" : "aucune"}</div>
+      <input type="file" accept="image/*" id="img-${k}-fichier" style="display:none">
+      <button onclick="document.getElementById('img-${k}-fichier').click()">Choisir…</button> <button id="img-${k}-retirer">Retirer</button></div>`).join("")}</div>
+      <div class="champs" style="margin-top:14px">
+        <label class="champ">Durée de l'écran de début (s)<input type="number" id="f-introMs" min="0" max="10" step="0.5" value="${(courant.introMs ?? 2000) / 1000}"></label>
+        <label class="champ">Durée de l'écran de fin (s)<input type="number" id="f-outroMs" min="0" max="10" step="0.5" value="${(courant.outroMs ?? 2500) / 1000}"></label></div></div>`,
+    async () => {
+      courant.introMs = Math.round(+v("introMs").value * 1000); courant.outroMs = Math.round(+v("outroMs").value * 1000);
+      for (const [k] of IMAGES) {
+        if (!(k in nouvelles)) continue;
+        if (nouvelles[k] === null) { courant[k + "Id"] = null; continue; }
+        $("#r-etat").textContent = "Envoi de l'image…";
+        const r = await appel("asset.put", { eventId: courant.id, eventName: courant.name, eventDate: courant.date, field: k, mime: "image/png", data: nouvelles[k].split(",")[1] });
+        courant[k + "Id"] = r.fileId;
+      }
+    });
   IMAGES.forEach(([k]) => {
     const img = $("#img-" + k), etat = $("#img-" + k + "-etat");
-    if (ev[k + "Id"]) appel("asset.get", { fileId: ev[k + "Id"] })
+    if (courant[k + "Id"]) appel("asset.get", { fileId: courant[k + "Id"] })
       .then(r => { img.src = `data:${r.mime};base64,${r.data}`; img.style.display = ""; etat.textContent = "image actuelle"; })
       .catch(() => etat.textContent = "aperçu indisponible");
     $("#img-" + k + "-fichier").onchange = async (e) => {
@@ -390,32 +616,58 @@ function editer(ev) {
     };
     $("#img-" + k + "-retirer").onclick = () => { nouvelles[k] = null; img.style.display = "none"; etat.textContent = "aucune"; };
   });
+}
 
-  $("#retour").onclick = $("#annuler").onclick = liste;
-  $("#enregistrer").onclick = async () => {
-    const etat = $("#f-etat"); etat.textContent = "Enregistrement…";
-    try {
-      Object.assign(ev, {
-        name: v("name").value.trim() || "Événement", date: v("date").value, durationSec: +v("dur").value, countdownSec: +v("cd").value,
-        fps: +v("fps").value, frontCamera: v("front").checked, camV2: true, music: v("music").value,
-        timeline: bl.map(([t, s]) => `${t}:${(+s).toFixed(1)}`).join(","), boomerang: v("boom").checked, guestChoice: v("choix").checked,
-        filter: filtre, text: v("text").value.trim(), textDate: v("tdate").checked, textTop: v("ttop").checked,
-        attract: v("attract").checked, introMs: Math.round(+v("introMs").value * 1000), outroMs: Math.round(+v("outroMs").value * 1000),
-      });
-      delete ev.fromFolder; delete ev.videoCount; delete ev.folderId;
-      for (const [k] of IMAGES) {
-        if (!(k in nouvelles)) continue;
-        if (nouvelles[k] === null) { ev[k + "Id"] = null; continue; }
-        etat.textContent = "Envoi de l'image…";
-        const r = await appel("asset.put", { eventId: ev.id, eventName: ev.name, eventDate: ev.date, field: k, mime: "image/png", data: nouvelles[k].split(",")[1] });
-        ev[k + "Id"] = r.fileId;
-      }
-      ev.updatedAt = Date.now();
-      await appel("events.save", { event: ev });
-      toast("Événement enregistré. Le téléphone le recevra à sa prochaine synchronisation.");
-      await charger();
-    } catch (e) { etat.textContent = "Erreur : " + e.message; }
-  };
+function pageFiltres() {
+  let filtre = courant.filter || "aucun";
+  pageReglages("Filtres et effets", `<div class="panneau"><h2>Filtre couleur</h2><div class="filtres" id="filtres"></div>
+    <p class="note">Aperçu approximatif : le rendu exact se voit sur la vidéo finale.</p></div>`, () => { courant.filter = filtre; });
+  function dessiner() {
+    $("#filtres").innerHTML = FILTRES.map(([id, n, css]) => `<div class="filtre ${id === filtre ? "choisi" : ""}" data-f="${id}"><div class="apercu" style="filter:${css}"></div>${n}</div>`).join("");
+    document.querySelectorAll("[data-f]").forEach(e => e.onclick = () => { filtre = e.dataset.f; dessiner(); });
+  }
+  dessiner();
+}
+
+function texte() {
+  pageReglages("Texte sur la vidéo", `<div class="panneau"><h2>Texte incrusté</h2><div class="champs">
+      <label class="champ">Texte (vide = aucun)<input type="text" id="f-text" value="${esc(courant.text || "")}" placeholder="Julie &amp; Marc, #GalaRotary…"></label></div>
+      <label class="case"><input type="checkbox" id="f-tdate" ${courant.textDate ? "checked" : ""}> Ajouter la date de l'événement</label>
+      <label class="case"><input type="checkbox" id="f-ttop" ${courant.textTop ? "checked" : ""}> Texte en haut (sinon en bas)</label></div>`,
+    () => Object.assign(courant, { text: v("text").value.trim(), textDate: v("tdate").checked, textTop: v("ttop").checked }));
+}
+
+function pagePartage() {
+  pageReglages("Paramètres de partage", `<div class="panneau"><h2>Galerie des invités</h2>
+      <label class="case"><input type="checkbox" id="f-share" ${courant.shareEnabled !== false ? "checked" : ""}> Galerie ouverte : le lien et les QR codes montrent les vidéos</label>
+      <p class="note">Fermée, la galerie affiche « galerie fermée » (utile avant la soirée ou une fois l'événement archivé).</p>
+      <p><button onclick="partager(courant)">⇪ Lien, QR code, WhatsApp, e-mail</button> <button onclick="integrer()">&lt;/&gt; Intégrer dans un site</button>
+      <a class="btn" href="${lienGalerie(courant.id)}&diapo=1" target="_blank" rel="noopener">▶ Diaporama grand écran</a></p></div>
+    <div class="panneau"><h2>Sur la borne</h2><p class="note">Partage sans internet (wifi de la borne), poids des vidéos (2 Mo) et verrouillage se règlent dans les réglages de l'appli du téléphone.</p></div>`,
+    () => { courant.shareEnabled = v("share").checked; });
+}
+
+async function pageStats() {
+  const z = $("#zone");
+  z.innerHTML = `<h1 class="titre">Statistiques</h1><div class="message">Chargement…</div>`;
+  if (!videos.length) { try { videos = (await appel("videos.list", { eventId: courant.id })).videos; } catch (e) {} }
+  const s = courant.stats || {};
+  const parHeure = {};
+  videos.forEach(x => { const h = new Date(x.date).getHours() + " h"; parHeure[h] = (parHeure[h] || 0) + 1; });
+  const max = Math.max(1, ...Object.values(parHeure));
+  const poids = videos.reduce((t, x) => t + x.size, 0) / 1e6;
+  const bilan = `Bilan photobooth 360 : ${courant.name} (${dateFr(courant.date, true)})\n\nVidéos : ${videos.length}\nVues de la galerie : ${s.vues || 0}\nTéléchargements : ${s.telechargement || 0}\nPartages WhatsApp : ${s.whatsapp || 0}\nAutres partages : ${s.partage || 0}\n\nGalerie : ${lienGalerie(courant.id)}\n\nVar Organisation`;
+  z.innerHTML = `<h1 class="titre">Statistiques</h1>
+    <div class="chiffres"><div class="bloc"><div class="ligne"><div><span>Vidéos</span><b>${videos.length}</b></div><div><span>Vues</span><b>${s.vues || 0}</b></div></div></div>
+      <div class="bloc"><div class="ligne"><div><span>Téléchargements</span><b>${s.telechargement || 0}</b></div><div><span>WhatsApp</span><b>${s.whatsapp || 0}</b></div><div><span>Partages</span><b>${s.partage || 0}</b></div></div></div>
+      <div class="bloc"><div class="ligne"><div><span>Poids total</span><b>${poids.toFixed(0)} Mo</b></div><div><span>Moyenne</span><b>${videos.length ? (poids / videos.length).toFixed(1) : 0} Mo</b></div></div></div></div>
+    <div class="panneau"><h2>Vidéos par heure</h2><div class="barres">${Object.entries(parHeure).sort((a, b) => parseInt(a) - parseInt(b)).map(([h, n]) =>
+      `<div><span style="width:40px">${h}</span><i style="width:${n / max * 60}%"></i>${n}</div>`).join("") || `<p class="note">Pas encore de vidéo.</p>`}</div></div>
+    <div class="panneau"><h2>Bilan pour le client</h2><textarea id="bilan" style="width:100%;height:190px;font:13px monospace;border:1px solid var(--ligne);border-radius:8px;padding:10px">${esc(bilan)}</textarea>
+      <p><button class="primaire" id="b-copier">Copier le bilan</button> <a class="btn" href="mailto:?subject=${encodeURIComponent("Bilan photobooth 360 : " + courant.name)}&body=${encodeURIComponent(bilan)}">Envoyer par e-mail</a>
+      <a class="btn" href="https://wa.me/?text=${encodeURIComponent(bilan)}" target="_blank" rel="noopener">WhatsApp</a></p>
+      <p class="note">Vues, téléchargements et partages sont comptés sur la galerie web. Ceux du wifi de la borne (sans internet) sont dans les statistiques de l'appli.</p></div>`;
+  $("#b-copier").onclick = () => navigator.clipboard.writeText($("#bilan").value).then(() => toast("Bilan copié"));
 }
 
 /** Met une image au format 1080 x 1920 (recadrée au centre), en PNG. */
@@ -435,7 +687,7 @@ function en1080(fichier, transparent) {
   });
 }
 
-if (!API) $("#page").innerHTML = `<div class="message">Serveur pas encore configuré.</div>`;
+if (!API) $("#app").innerHTML = `<div class="message">Serveur pas encore configuré.</div>`;
 else if (!session) ecranConnexion();
 else charger().catch(e => ecranConnexion(e.message));
 </script>

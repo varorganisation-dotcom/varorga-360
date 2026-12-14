@@ -36,11 +36,12 @@ data class EventConfig(
     var overlayId: String? = null,      // images sur le Drive (id de fichier), pour la synchronisation
     var introId: String? = null,
     var outroId: String? = null,
+    var extras: JSONObject = JSONObject(), // réglages venus du web que l'appli ne connaît pas : conservés tels quels
 ) {
     /** Blocs de vitesse effectifs (ceux de l'événement, sinon ceux du profil). */
     fun blocks(): List<Timeline.Block> = Timeline.parse(timeline).ifEmpty { Timeline.preset(profile, durationSec) }
 
-    fun toJson() = JSONObject().apply {
+    fun toJson() = JSONObject(extras.toString()).apply {
         put("id", id); put("name", name); put("date", date)
         put("durationSec", durationSec); put("countdownSec", countdownSec)
         put("profile", profile); put("fps", fps); put("frontCamera", frontCamera); put("camV2", true)
@@ -55,6 +56,11 @@ data class EventConfig(
     }
 
     companion object {
+        private val KNOWN = setOf("id", "name", "date", "durationSec", "countdownSec", "profile", "fps", "frontCamera", "camV2",
+            "overlayPath", "introPath", "outroPath", "music", "introMs", "outroMs", "timeline", "filter", "boomerang", "text",
+            "textDate", "textTop", "guestChoice", "attract", "updatedAt", "overlayId", "introId", "outroId",
+            "videoCount", "folderId", "stats", "fromFolder")
+
         fun fromJson(o: JSONObject) = EventConfig(
             id = o.getString("id"),
             name = o.optString("name", "Événement"),
@@ -83,6 +89,7 @@ data class EventConfig(
             overlayId = o.optStringOrNull("overlayId"),
             introId = o.optStringOrNull("introId"),
             outroId = o.optStringOrNull("outroId"),
+            extras = JSONObject().also { x -> o.keys().forEach { k -> if (k !in KNOWN) x.put(k, o.get(k)) } },
         )
     }
 }

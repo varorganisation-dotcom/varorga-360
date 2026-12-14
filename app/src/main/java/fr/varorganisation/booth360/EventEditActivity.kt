@@ -111,8 +111,8 @@ class EventEditActivity : AppCompatActivity() {
         // Texte incrusté
         col.addView(Ui.title(this, "Texte sur la vidéo"))
         col.addView(Ui.label(this, "Ex. « Julie & Marc », « Gala Rotary 2026 », #soiréeVarOrga (laisser vide = pas de texte)", 13f))
-        val text = EditText(this).apply { setText(ev.text) }
-        col.addView(text)
+        val textField = EditText(this).apply { setText(ev.text) }
+        col.addView(textField)
         val textDate = Switch(this).apply { text = "Ajouter la date de l'événement"; isChecked = ev.textDate }
         col.addView(textDate)
         val textTop = Switch(this).apply { text = "Texte en haut (sinon en bas)"; isChecked = ev.textTop }
@@ -171,7 +171,7 @@ class EventEditActivity : AppCompatActivity() {
             ev.boomerang = boomerang.isChecked
             ev.guestChoice = guestChoice.isChecked
             ev.filter = filterGallery.selected
-            ev.text = text.text.toString().trim()
+            ev.text = textField.text.toString().trim()
             ev.textDate = textDate.isChecked
             ev.textTop = textTop.isChecked
             ev.attract = attract.isChecked

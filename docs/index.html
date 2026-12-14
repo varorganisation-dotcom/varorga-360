@@ -77,8 +77,19 @@
       <div class="seule">
         <div class="cadre">${video(id, true)}</div>
         <a class="bouton" href="${telecharger(id)}">Télécharger ma vidéo</a>
+        <p class="astuce" style="text-align:center;color:var(--gris);font-size:13px;margin:8px 0 0">Le téléchargement démarre tout seul.<br>Sur iPhone : touchez « Télécharger », puis ouvrez la vidéo et choisissez Partager › Enregistrer la vidéo.</p>
         <a class="bouton second" href="?e=${encodeURIComponent(ev)}">Voir toutes les vidéos de l'événement</a>
       </div>`;
+    // Téléchargement automatique, une seule fois par vidéo (pas à chaque rechargement de la page)
+    const cle = "vo360-dl-" + vid;
+    if (!localStorage.getItem(cle)) {
+      localStorage.setItem(cle, "1");
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = telecharger(id); a.download = "VarOrga360-" + vid + ".mp4";
+        document.body.appendChild(a); a.click(); a.remove();
+      }, 1200);
+    }
   }
 
   async function galerie() {

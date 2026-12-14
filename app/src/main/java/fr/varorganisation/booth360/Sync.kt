@@ -1,0 +1,127 @@
+package fr.varorganisation.booth360
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Synchronisation des événements entre le téléphone et le back-office web (via l'Apps Script).
+ * Règle simple : pour chaque événement, la version modifiée le plus récemment gagne.
+ * Les images (cadre, début, fin) passent par le dossier Drive de l'événement.
+ */
+object Sync {
+    private val running = AtomicBoolean(false)
+    private val exec = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Lance une synchronisation en arrière-plan ; onDone(message) sur le fil principal. */
+    fun start(ctx: Context, onDone: ((Boolean, String) -> Unit)? = null) {
+        val app = ctx.applicationContext
+        if (Store.apiSecret(app).isBlank()) { onDone?.invoke(false, "code secret du Drive non réglé"); return }
+        if (!running.compareAndSet(false, true)) { onDone?.invoke(false, "synchronisation déjà en cours"); return }
+        exec.execute {
+            val res = try {
+                true to run(app)
+            } catch (e: Exception) {
+                Store.log(app, "Synchronisation en échec : ${e.message}")
+                false to (e.message ?: "erreur")
+            } finally {
+                running.set(false)
+            }
+            main.post { onDone?.invoke(res.first, res.second) }
+        }
+    }
+
+    private fun call(ctx: Context, action: String, fill: JSONObject.() -> Unit = {}): JSONObject {
+        val r = Uploader.postJson(Store.apiUrl(ctx), JSONObject().apply {
+            put("action", action); put("secret", Store.apiSecret(ctx)); fill()
+        })
+        if (!r.optBoolean("ok")) throw Exception(r.optString("error", "refus du serveur"))
+        return r
+    }
+
+    private fun run(ctx: Context): String {
+        var sent = 0; var received = 0; var removed = 0
+
+        // 1) Suppressions faites sur le téléphone
+        for (id in Store.pendingDeletes(ctx)) {
+            call(ctx, "events.delete") { put("id", id) }
+            Store.clearDeleted(ctx, id)
+        }
+
+        // 2) État du serveur
+        val arr: JSONArray = call(ctx, "events.list").getJSONArray("events")
+        val server = (0 until arr.length()).map { arr.getJSONObject(it) }
+            .filter { !it.optBoolean("fromFolder") }.associateBy { it.getString("id") }
+        val local = Store.events(ctx)
+
+        // 3) Événements du téléphone : envoi, mise à jour ou suppression
+        for (ev in local) {
+            val s = server[ev.id]
+            val sAt = s?.optLong("updatedAt", 0) ?: -1
+            when {
+                s != null && s.optBoolean("deleted") && sAt >= ev.updatedAt -> {
+                    Store.deleteEvent(ctx, ev.id); removed++
+                }
+                s == null || ev.updatedAt > sAt -> { push(ctx, ev); sent++ }
+                sAt > ev.updatedAt -> { apply(ctx, s, ev); received++ }
+            }
+        }
+
+        // 4) Événements créés sur le PC
+        val localIds = local.map { it.id }.toSet()
+        for ((id, s) in server) {
+            if (id in localIds || s.optBoolean("deleted")) continue
+            apply(ctx, s, null); received++
+        }
+
+        Store.setLastSync(ctx, System.currentTimeMillis())
+        val msg = "Synchronisé : $sent envoyé(s), $received reçu(s)" + if (removed > 0) ", $removed supprimé(s)" else ""
+        Store.log(ctx, msg)
+        return msg
+    }
+
+    /** Envoie un événement du téléphone (et ses images si elles ont changé). */
+    private fun push(ctx: Context, ev: EventConfig) {
+        fun upload(field: String, path: String?): String? {
+            val f = path?.let { File(it) }?.takeIf { it.exists() } ?: return null
+            val data = Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+            return call(ctx, "asset.put") {
+                put("eventId", ev.id); put("eventName", ev.name); put("eventDate", ev.date)
+                put("field", field); put("mime", "image/png"); put("data", data)
+            }.getString("fileId")
+        }
+        if (ev.overlayPath != null && ev.overlayId == null) ev.overlayId = upload("overlay", ev.overlayPath)
+        if (ev.introPath != null && ev.introId == null) ev.introId = upload("intro", ev.introPath)
+        if (ev.outroPath != null && ev.outroId == null) ev.outroId = upload("outro", ev.outroPath)
+        val json = ev.toJson().apply { remove("overlayPath"); remove("introPath"); remove("outroPath") }
+        call(ctx, "events.save") { put("event", json) }
+        Store.saveEvent(ctx, ev, touch = false)
+    }
+
+    /** Applique sur le téléphone la version du serveur (images téléchargées si elles ont changé). */
+    private fun apply(ctx: Context, s: JSONObject, old: EventConfig?) {
+        val ev = EventConfig.fromJson(s)
+        fun image(field: String, newId: String?, oldId: String?, oldPath: String?): String? {
+            if (newId == null) return null
+            if (newId == oldId && oldPath != null && File(oldPath).exists()) return oldPath
+            val r = call(ctx, "asset.get") { put("fileId", newId) }
+            val dest = File(Store.eventDir(ctx, ev.id), "$field.png")
+            dest.writeBytes(Base64.decode(r.getString("data"), Base64.DEFAULT))
+            return dest.absolutePath
+        }
+        ev.overlayPath = image("overlay", ev.overlayId, old?.overlayId, old?.overlayPath)
+        ev.introPath = image("intro", ev.introId, old?.introId, old?.introPath)
+        ev.outroPath = image("outro", ev.outroId, old?.outroId, old?.outroPath)
+        // La musique choisie sur le PC ne peut être que « sur la borne » ou « aucune » : on garde un morceau du téléphone.
+        if (old != null && ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = old.music
+        if (ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = MusicChoice.ON_BOOTH
+        Store.saveEvent(ctx, ev, touch = false)
+    }
+}

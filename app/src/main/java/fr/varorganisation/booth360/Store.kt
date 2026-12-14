@@ -32,6 +32,10 @@ data class EventConfig(
     var textTop: Boolean = false,       // texte en haut (sinon en bas)
     var guestChoice: Boolean = false,   // l'invité choisit son effet avant de tourner
     var attract: Boolean = true,        // écran d'attente après 30 s sans activité
+    var updatedAt: Long = 0,            // dernière modification (synchronisation PC ↔ téléphone)
+    var overlayId: String? = null,      // images sur le Drive (id de fichier), pour la synchronisation
+    var introId: String? = null,
+    var outroId: String? = null,
 ) {
     /** Blocs de vitesse effectifs (ceux de l'événement, sinon ceux du profil). */
     fun blocks(): List<Timeline.Block> = Timeline.parse(timeline).ifEmpty { Timeline.preset(profile, durationSec) }
@@ -46,6 +50,8 @@ data class EventConfig(
         put("timeline", timeline); put("filter", filter); put("boomerang", boomerang)
         put("text", text); put("textDate", textDate); put("textTop", textTop)
         put("guestChoice", guestChoice); put("attract", attract)
+        put("updatedAt", updatedAt)
+        put("overlayId", overlayId); put("introId", introId); put("outroId", outroId)
     }
 
     companion object {
@@ -73,6 +79,10 @@ data class EventConfig(
             textTop = o.optBoolean("textTop", false),
             guestChoice = o.optBoolean("guestChoice", false),
             attract = o.optBoolean("attract", true),
+            updatedAt = o.optLong("updatedAt", 0),
+            overlayId = o.optStringOrNull("overlayId"),
+            introId = o.optStringOrNull("introId"),
+            outroId = o.optStringOrNull("outroId"),
         )
     }
 }
@@ -150,8 +160,10 @@ object Store {
         return (0 until arr.length()).map { EventConfig.fromJson(arr.getJSONObject(it)) }.toMutableList()
     }
 
+    /** Enregistre un événement. touch = modifié ici (sinon : version reçue du serveur, on garde sa date). */
     @Synchronized
-    fun saveEvent(ctx: Context, ev: EventConfig) {
+    fun saveEvent(ctx: Context, ev: EventConfig, touch: Boolean = true) {
+        if (touch) ev.updatedAt = System.currentTimeMillis()
         val list = events(ctx)
         val i = list.indexOfFirst { it.id == ev.id }
         if (i >= 0) list[i] = ev else list.add(0, ev)
@@ -164,6 +176,21 @@ object Store {
         eventsFile(ctx).writeText(JSONArray(list.map { it.toJson() }).toString())
         if (activeEventId(ctx) == id) setActiveEvent(ctx, null)
     }
+
+    /** Suppression faite sur le téléphone, à transmettre au serveur à la prochaine synchronisation. */
+    fun markDeleted(ctx: Context, id: String) {
+        val set = prefs(ctx).getStringSet("deletedEvents", emptySet())!!.toMutableSet()
+        set += id
+        prefs(ctx).edit().putStringSet("deletedEvents", set).apply()
+    }
+    fun pendingDeletes(ctx: Context): Set<String> = prefs(ctx).getStringSet("deletedEvents", emptySet())!!.toSet()
+    fun clearDeleted(ctx: Context, id: String) {
+        val set = pendingDeletes(ctx).toMutableSet(); set -= id
+        prefs(ctx).edit().putStringSet("deletedEvents", set).apply()
+    }
+
+    fun lastSync(ctx: Context) = prefs(ctx).getLong("lastSync", 0)
+    fun setLastSync(ctx: Context, t: Long) = prefs(ctx).edit().putLong("lastSync", t).apply()
 
     fun event(ctx: Context, id: String?) = events(ctx).firstOrNull { it.id == id }
 

@@ -29,9 +29,9 @@ class EventEditActivity : AppCompatActivity() {
             val dest = File(Store.eventDir(this, ev.id), "$field.png")
             contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
             when (field) {
-                "overlay" -> ev.overlayPath = dest.absolutePath
-                "intro" -> ev.introPath = dest.absolutePath
-                "outro" -> ev.outroPath = dest.absolutePath
+                "overlay" -> { ev.overlayPath = dest.absolutePath; ev.overlayId = null }
+                "intro" -> { ev.introPath = dest.absolutePath; ev.introId = null }
+                "outro" -> { ev.outroPath = dest.absolutePath; ev.outroId = null }
             }
             refreshFileLabels()
         }
@@ -180,13 +180,14 @@ class EventEditActivity : AppCompatActivity() {
             ev.music = musicIds[musicGroup.checkedRadioButtonId] ?: MusicChoice.ON_BOOTH
             Store.saveEvent(this, ev)
             Store.setActiveEvent(this, ev.id)
+            Sync.start(this)
             Toast.makeText(this, "Événement enregistré", Toast.LENGTH_SHORT).show()
             finish()
         })
         if (intent.hasExtra("id")) {
             col.addView(Ui.button(this, "Supprimer l'événement (les vidéos restent)") {
                 AlertDialog.Builder(this).setMessage("Supprimer « ${ev.name} » ?")
-                    .setPositiveButton("Supprimer") { _, _ -> Store.deleteEvent(this, ev.id); finish() }
+                    .setPositiveButton("Supprimer") { _, _ -> Store.deleteEvent(this, ev.id); Store.markDeleted(this, ev.id); Sync.start(this); finish() }
                     .setNegativeButton("Annuler", null).show()
             })
         }
@@ -200,9 +201,9 @@ class EventEditActivity : AppCompatActivity() {
         col.addView(status)
         status.setOnLongClickListener {
             when (field) {
-                "overlay" -> ev.overlayPath = null
-                "intro" -> ev.introPath = null
-                "outro" -> ev.outroPath = null
+                "overlay" -> { ev.overlayPath = null; ev.overlayId = null }
+                "intro" -> { ev.introPath = null; ev.introId = null }
+                "outro" -> { ev.outroPath = null; ev.outroId = null }
             }
             refreshFileLabels(); true
         }

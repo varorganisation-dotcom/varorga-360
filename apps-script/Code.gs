@@ -74,6 +74,16 @@ function doPost(e) {
       return json_({ ok: true });
     }
 
+    // ---------- Événements partagés entre le PC (back-office) et le téléphone ----------
+    if (p.action === 'events.list') return json_({ ok: true, events: listEvents_() });
+    if (p.action === 'events.save') return json_(saveEvent_(p.event));
+    if (p.action === 'events.delete') return json_(deleteEvent_(p.id));
+    if (p.action === 'asset.put') return json_(putAsset_(p));
+    if (p.action === 'asset.get') {
+      var blob = DriveApp.getFileById(p.fileId).getBlob();
+      return json_({ ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
+    }
+
     return json_({ ok: false, error: 'action inconnue' });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
@@ -110,6 +120,94 @@ function doGet(e) {
   }
   list.sort(function (a, b) { return b.date - a.date; });
   return json_({ ok: true, event: title, videos: list });
+}
+
+// ---------------- Événements ----------------
+var EVENTS_FILE = 'evenements.json';
+
+function eventsFile_() {
+  var it = rootFolder_().getFilesByName(EVENTS_FILE);
+  return it.hasNext() ? it.next() : rootFolder_().createFile(EVENTS_FILE, '[]', 'application/json');
+}
+
+function readEvents_() {
+  try { return JSON.parse(eventsFile_().getBlob().getDataAsString('UTF-8')) || []; } catch (e) { return []; }
+}
+
+function writeEvents_(list) {
+  eventsFile_().setContent(JSON.stringify(list));
+}
+
+/** Nombre de vidéos envoyées par événement (lecture des dossiers). */
+function videoCounts_() {
+  var counts = {};
+  var folders = rootFolder_().getFolders();
+  while (folders.hasNext()) {
+    var f = folders.next();
+    var m = f.getName().match(/\[([a-z0-9]+)\]\s*$/i);
+    if (!m) continue;
+    var n = 0, files = f.getFilesByType('video/mp4');
+    while (files.hasNext()) { if (files.next().getSharingAccess() === DriveApp.Access.ANYONE_WITH_LINK) n++; }
+    counts[m[1]] = { n: n, folderId: f.getId() };
+  }
+  return counts;
+}
+
+function listEvents_() {
+  var list = readEvents_();
+  var counts = videoCounts_();
+  var known = {};
+  list.forEach(function (ev) { var c = counts[ev.id] || {}; ev.videoCount = c.n || 0; ev.folderId = c.folderId || null; known[ev.id] = true; });
+  // Événements créés avant la synchronisation : connus seulement par leur dossier de vidéos.
+  var folders = rootFolder_().getFolders();
+  while (folders.hasNext()) {
+    var f = folders.next();
+    var m = f.getName().match(/^(\d{4}-\d{2}-\d{2})?\s*(.*?)\s*\[([a-z0-9]+)\]\s*$/i);
+    if (!m || known[m[3]]) continue;
+    var c = counts[m[3]] || {};
+    list.push({ id: m[3], name: m[2], date: m[1] || '', updatedAt: 0, fromFolder: true, videoCount: c.n || 0, folderId: c.folderId || null });
+  }
+  return list;
+}
+
+function saveEvent_(ev) {
+  if (!ev || !cleanId_(ev.id)) return { ok: false, error: 'événement invalide' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    ev.id = cleanId_(ev.id);
+    delete ev.videoCount; delete ev.fromFolder; delete ev.folderId;
+    var list = readEvents_();
+    var i = list.map(function (x) { return x.id; }).indexOf(ev.id);
+    if (i >= 0 && (list[i].updatedAt || 0) > (ev.updatedAt || 0)) return { ok: true, kept: list[i] }; // la version du serveur est plus récente
+    if (i >= 0) list[i] = ev; else list.push(ev);
+    writeEvents_(list);
+    // Dossier Drive de l'événement, renommé si le nom ou la date ont changé
+    var folder = eventFolder_(ev.id, ev.name, ev.date);
+    var wanted = (ev.date ? ev.date + ' ' : '') + String(ev.name || 'Evenement').slice(0, 80) + ' [' + ev.id + ']';
+    if (!ev.deleted && folder.getName() !== wanted) folder.setName(wanted);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+function deleteEvent_(id) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var list = readEvents_();
+    list.forEach(function (x) { if (x.id === cleanId_(id)) { x.deleted = true; x.updatedAt = Date.now(); } });
+    writeEvents_(list);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/** Image d'un événement (cadre, début, fin), rangée dans son dossier. */
+function putAsset_(p) {
+  var folder = eventFolder_(p.eventId, p.eventName, p.eventDate);
+  var name = String(p.field).replace(/[^a-z]/gi, '') + '.png';
+  var old = folder.getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  var blob = Utilities.newBlob(Utilities.base64Decode(p.data), p.mime || 'image/png', name);
+  var file = folder.createFile(blob);
+  return { ok: true, fileId: file.getId() };
 }
 
 /** À lancer une fois depuis l'éditeur pour autoriser l'accès au Drive. */

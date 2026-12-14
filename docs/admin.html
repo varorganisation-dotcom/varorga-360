@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace organisateur · VarOrga 360</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2E7BBF">
+<link rel="icon" href="img/logo-symbole.png">
+<style>
+  :root {
+    --bleu: #2E7BBF; --bleu-texte: #5A9EB9; --turquoise: #2C9C9E; --vert: #8CCB3E; --jaune: #F2D43A;
+    --degrade: linear-gradient(90deg, var(--jaune), var(--vert), var(--turquoise), var(--bleu));
+    --fond: #F7FAFB; --texte: #24323A; --gris: #6E7F88; --ligne: #D6E3E8; --rouge: #C8473D;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
+  body::before { content: ""; display: block; height: 5px; background: var(--degrade); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--ligne); flex-wrap: wrap; }
+  header img { height: 46px; }
+  header h1 { font-size: 18px; color: var(--bleu); margin: 0; flex: 1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 60px; }
+  button, .btn { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--ligne); background: #fff; color: var(--bleu); padding: 9px 14px; text-decoration: none; display: inline-block; }
+  button:hover, .btn:hover { border-color: var(--bleu-texte); }
+  .primaire { background: var(--degrade); color: #fff; border: 0; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .danger { color: var(--rouge); }
+  .barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .onglets button.actif { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+  input[type=text], input[type=date], input[type=password], input[type=number], select { font: inherit; padding: 9px 10px; border: 1px solid var(--ligne); border-radius: 8px; background: #fff; }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .carte { background: #fff; border: 1px solid var(--ligne); border-radius: 14px; padding: 14px 16px; }
+  .carte h3 { margin: 0 0 4px; color: var(--bleu); font-size: 17px; }
+  .carte .meta { color: var(--gris); font-size: 13px; margin-bottom: 10px; line-height: 1.5; }
+  .carte .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .carte .actions button, .carte .actions .btn { padding: 6px 10px; font-size: 13px; }
+  .pastille { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 12px; background: #EAF3F8; color: var(--bleu); margin-right: 4px; }
+  .message { text-align: center; color: var(--gris); padding: 40px 10px; }
+  .panneau { background: #fff; border: 1px solid var(--ligne); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+  .panneau h2 { margin: 0 0 12px; font-size: 17px; color: var(--bleu-texte); }
+  .champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 18px; }
+  label.champ { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--gris); }
+  label.case { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .timeline { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 10px 0; }
+  .timeline div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.5); border-right: 2px solid #fff; overflow: hidden; white-space: nowrap; }
+  .bloc { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .bloc .pt { width: 12px; height: 28px; border-radius: 4px; }
+  .filtres { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .filtre { text-align: center; font-size: 11px; color: var(--gris); cursor: pointer; border: 3px solid transparent; border-radius: 10px; padding: 3px; flex: 0 0 auto; }
+  .filtre.choisi { border-color: var(--bleu); }
+  .filtre .apercu { width: 72px; height: 120px; border-radius: 6px; background: url("img/exemple-filtre.svg") center/cover; }
+  .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .image { border: 1px dashed var(--ligne); border-radius: 10px; padding: 10px; text-align: center; }
+  .image img { max-width: 100%; max-height: 200px; display: block; margin: 6px auto; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 50% / 16px 16px; }
+  .fond { position: fixed; inset: 0; background: rgba(20,30,40,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .fond.ouvert { display: flex; }
+  .boite { background: #fff; border-radius: 16px; padding: 20px; max-width: 440px; width: 100%; text-align: center; }
+  .boite canvas { width: 230px; height: 230px; image-rendering: pixelated; }
+  .boite .lien { font-size: 12px; color: var(--gris); word-break: break-all; margin: 8px 0 12px; }
+  .boite .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--texte); color: #fff; padding: 10px 18px; border-radius: 10px; display: none; z-index: 20; }
+  .note { font-size: 13px; color: var(--gris); }
+</style>
+</head>
+<body>
+<header>
+  <img src="img/logo-complet.png" alt="Var Organisation">
+  <h1>VarOrga 360 · Espace organisateur</h1>
+  <span id="etat" class="note"></span>
+  <button id="deconnexion" style="display:none">Se déconnecter</button>
+</header>
+<main id="page"><div class="message">Chargement…</div></main>
+
+<div class="fond" id="partage"><div class="boite">
+  <h3 id="p-titre" style="margin:0 0 10px;color:var(--bleu)"></h3>
+  <canvas id="p-qr" width="230" height="230"></canvas>
+  <div class="lien" id="p-lien"></div>
+  <div class="actions">
+    <button id="p-copier">Copier le lien</button>
+    <button id="p-qrpng">Télécharger le QR code</button>
+    <a class="btn" id="p-whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+    <a class="btn" id="p-mail">E-mail</a>
+    <button id="p-natif">Partager…</button>
+    <a class="btn" id="p-ouvrir" target="_blank" rel="noopener">Ouvrir la galerie</a>
+  </div>
+  <p><button onclick="fermer()">Fermer</button></p>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="js/qrcode.js"></script>
+<script>
+"use strict";
+const API = window.VARORGA360_API;
+const GALERIE = location.origin + location.pathname.replace(/admin\.html$/, "");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let secret = localStorage.getItem("vo360-secret") || "";
+let evenements = [];
+let onglet = "avenir";
+
+// ---------- Mêmes réglages que l'appli ----------
+const TYPES = { N: ["Normal", "#2C9C9E"], R: ["Ralenti", "#2E7BBF"], L: ["Ralenti léger", "#7FB2DE"], A: ["Accéléré", "#E0B800"] };
+const MODELES = {
+  classique: ["Classique", [["N", .25], ["R", .5], ["N", .25]]],
+  dynamique: ["Dynamique", [["A", .2], ["R", .3], ["A", .2], ["R", .3]]],
+  ralenti: ["Tout ralenti", [["R", 1]]],
+  normal: ["Normal", [["N", 1]]],
+};
+const FILTRES = [
+  ["aucun", "Naturel", "none"], ["nb", "Noir et blanc", "grayscale(1)"], ["nbcontraste", "N&B contrasté", "grayscale(1) contrast(1.4)"],
+  ["sepia", "Sépia", "sepia(1)"], ["vintage", "Vintage", "sepia(.4) contrast(.85) saturate(.7)"], ["vif", "Couleurs vives", "saturate(1.6) contrast(1.15)"],
+  ["cine", "Cinéma", "contrast(1.25) saturate(.8) hue-rotate(-8deg)"], ["chaud", "Chaud", "sepia(.25) saturate(1.25)"],
+  ["froid", "Froid", "hue-rotate(15deg) saturate(.9) brightness(1.03)"], ["pastel", "Pastel", "saturate(.7) contrast(.85) brightness(1.1)"],
+  ["doré", "Doré (gala)", "sepia(.5) saturate(1.3) contrast(1.1)"], ["rose", "Rose (mariage)", "hue-rotate(-12deg) brightness(1.04)"],
+];
+function ralenti(fps) { return fps >= 240 ? .2 : fps >= 120 ? .3 : fps >= 60 ? .5 : .6; }
+function vitesse(t, fps) { return t === "R" ? ralenti(fps) : t === "L" ? Math.max(ralenti(fps), .6) : t === "A" ? 2 : 1; }
+function parseBlocs(s) { return String(s || "").split(",").map(p => p.split(":")).filter(k => k.length === 2 && TYPES[k[0]] && +k[1] > 0).map(k => [k[0], +k[1]]); }
+function modele(cle, d) { return MODELES[cle][1].map(([t, f]) => [t, Math.round(f * d * 2) / 2]); }
+function blocs(ev) { const b = parseBlocs(ev.timeline); return b.length ? b : modele(ev.profile in MODELES ? ev.profile : "classique", ev.durationSec || 10); }
+function nouvelId(n) { const c = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; const a = crypto.getRandomValues(new Uint32Array(n)); for (const x of a) s += c[x % c.length]; return s; }
+function aujourdhui() { return new Date().toISOString().slice(0, 10); }
+function dateFr(iso) { if (!iso) return "sans date"; const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }); }
+function lienGalerie(id) { return GALERIE + "?e=" + encodeURIComponent(id); }
+
+function nouvelEvenement() {
+  return { id: nouvelId(8), name: "Nouvel événement", date: aujourdhui(), durationSec: 10, countdownSec: 3, profile: "classique", fps: 120,
+    frontCamera: true, camV2: true, music: "borne", introMs: 2000, outroMs: 2500, timeline: "", filter: "aucun", boomerang: false,
+    text: "", textDate: false, textTop: false, guestChoice: false, attract: true, overlayId: null, introId: null, outroId: null, updatedAt: 0 };
+}
+
+// ---------- Serveur ----------
+async function appel(action, donnees = {}) {
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, secret, ...donnees }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "refus du serveur");
+  return j;
+}
+
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2600); }
+
+// ---------- Connexion ----------
+function ecranConnexion(erreur) {
+  $("#deconnexion").style.display = "none";
+  $("#page").innerHTML = `<div class="panneau" style="max-width:420px;margin:40px auto">
+    <h2>Connexion</h2>
+    <p class="note">Tape le code secret du Drive (le même que dans l'appli du téléphone). Il reste enregistré sur ce PC.</p>
+    <input type="password" id="code" style="width:100%" placeholder="Code secret">
+    <p style="color:var(--rouge)">${esc(erreur || "")}</p>
+    <button class="primaire" id="entrer" style="width:100%">Entrer</button></div>`;
+  $("#entrer").onclick = async () => {
+    secret = $("#code").value.trim();
+    try { await charger(); localStorage.setItem("vo360-secret", secret); }
+    catch (e) { ecranConnexion("Code refusé : " + e.message); }
+  };
+  $("#code").onkeydown = (e) => { if (e.key === "Enter") $("#entrer").click(); };
+}
+$("#deconnexion").onclick = () => { localStorage.removeItem("vo360-secret"); secret = ""; ecranConnexion(); };
+
+async function charger() {
+  $("#etat").textContent = "Chargement…";
+  const j = await appel("events.list");
+  evenements = j.events.filter(e => !e.deleted);
+  $("#etat").textContent = "";
+  $("#deconnexion").style.display = "";
+  liste();
+}
+
+// ---------- Liste / historique ----------
+function liste() {
+  const auj = aujourdhui();
+  const filtre = (($("#recherche") || {}).value || "").toLowerCase();
+  let l = evenements.filter(e => (e.name + " " + e.date).toLowerCase().includes(filtre));
+  if (onglet === "avenir") l = l.filter(e => !e.date || e.date >= auj).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  else if (onglet === "passes") l = l.filter(e => e.date && e.date < auj).sort((a, b) => b.date.localeCompare(a.date));
+  else l = l.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const total = evenements.reduce((s, e) => s + (e.videoCount || 0), 0);
+
+  const page = $("#page");
+  const valeurRecherche = filtre;
+  page.innerHTML = `
+    <div class="barre">
+      <button class="primaire" id="nouveau">+ Nouvel événement</button>
+      <span class="onglets">
+        <button data-o="avenir">À venir</button><button data-o="passes">Historique</button><button data-o="tous">Tous</button>
+      </span>
+      <input type="text" id="recherche" placeholder="Rechercher…" value="${esc(valeurRecherche)}">
+      <button id="actualiser">⟳ Actualiser</button>
+      <span class="note">${evenements.length} événements · ${total} vidéos</span>
+    </div>
+    <div class="cartes">${l.map(carte).join("") || `<div class="message">Aucun événement ici.</div>`}</div>
+    <p class="note">Les événements créés ici apparaissent sur le téléphone à sa prochaine synchronisation (à l'ouverture de l'appli, ou bouton « Synchroniser avec le PC »).</p>`;
+  page.querySelectorAll(".onglets button").forEach(b => { b.classList.toggle("actif", b.dataset.o === onglet); b.onclick = () => { onglet = b.dataset.o; liste(); }; });
+  $("#nouveau").onclick = () => editer(nouvelEvenement());
+  $("#actualiser").onclick = () => charger().catch(e => toast(e.message));
+  $("#recherche").oninput = () => { const pos = $("#recherche").selectionStart; liste(); const r = $("#recherche"); r.focus(); r.setSelectionRange(pos, pos); };
+  page.querySelectorAll("[data-action]").forEach(b => b.onclick = () => action(b.dataset.action, b.dataset.id));
+}
+
+function carte(e) {
+  const b = blocs(e).map(([t]) => TYPES[t][0]).join(" › ");
+  const f = (FILTRES.find(x => x[0] === e.filter) || FILTRES[0])[1];
+  return `<div class="carte">
+    <h3>${esc(e.name)}</h3>
+    <div class="meta">${esc(dateFr(e.date))}<br>
+      <span class="pastille">${e.videoCount || 0} vidéo${(e.videoCount || 0) > 1 ? "s" : ""}</span>
+      ${e.fromFolder ? `<span class="pastille">créé sur le téléphone (ancien)</span>` : `<span class="pastille">${esc(b)}</span>`}
+      ${e.boomerang ? `<span class="pastille">boomerang</span>` : ""}${e.filter && e.filter !== "aucun" ? `<span class="pastille">${esc(f)}</span>` : ""}
+    </div>
+    <div class="actions">
+      <button data-action="partager" data-id="${e.id}">Partager</button>
+      <a class="btn" href="${lienGalerie(e.id)}" target="_blank" rel="noopener">Galerie</a>
+      ${e.folderId ? `<a class="btn" href="https://drive.google.com/drive/folders/${e.folderId}" target="_blank" rel="noopener">Dossier Drive</a>` : ""}
+      <button data-action="modifier" data-id="${e.id}">Modifier</button>
+      <button data-action="dupliquer" data-id="${e.id}">Dupliquer</button>
+      <button class="danger" data-action="supprimer" data-id="${e.id}">Supprimer</button>
+    </div></div>`;
+}
+
+async function action(a, id) {
+  const e = evenements.find(x => x.id === id);
+  if (!e) return;
+  if (a === "partager") partager(e);
+  if (a === "modifier") editer(structuredClone(e.fromFolder ? { ...nouvelEvenement(), id: e.id, name: e.name, date: e.date } : e));
+  if (a === "dupliquer") {
+    const c = { ...structuredClone(e), id: nouvelId(8), name: e.name + " (copie)", fromFolder: undefined, videoCount: 0, folderId: null };
+    editer(c);
+  }
+  if (a === "supprimer") {
+    if (!confirm(`Supprimer « ${e.name} » ? Les vidéos restent sur le Drive.`)) return;
+    try { await appel("events.delete", { id }); toast("Événement supprimé"); await charger(); } catch (err) { toast(err.message); }
+  }
+}
+
+// ---------- Partage ----------
+function partager(e) {
+  const lien = lienGalerie(e.id);
+  const texte = `Retrouvez les vidéos 360 de « ${e.name} » : ${lien}`;
+  $("#p-titre").textContent = e.name;
+  $("#p-lien").textContent = lien;
+  const qr = qrcode(0, "M"); qr.addData(lien); qr.make();
+  const c = $("#p-qr"), g = c.getContext("2d"), n = qr.getModuleCount(), m = 2, t = c.width / (n + m * 2);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect(Math.floor((x + m) * t), Math.floor((y + m) * t), Math.ceil(t), Math.ceil(t));
+  $("#p-copier").onclick = () => navigator.clipboard.writeText(lien).then(() => toast("Lien copié"));
+  $("#p-qrpng").onclick = () => { const a = document.createElement("a"); a.download = `QR ${e.name}.png`; a.href = c.toDataURL("image/png"); a.click(); };
+  $("#p-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(texte);
+  $("#p-mail").href = "mailto:?subject=" + encodeURIComponent("Vos vidéos 360 : " + e.name) + "&body=" + encodeURIComponent(texte + "\n\nVar Organisation");
+  $("#p-natif").style.display = navigator.share ? "" : "none";
+  $("#p-natif").onclick = () => navigator.share({ title: e.name, text: texte, url: lien }).catch(() => {});
+  $("#p-ouvrir").href = lien;
+  $("#partage").classList.add("ouvert");
+}
+function fermer() { $("#partage").classList.remove("ouvert"); }
+$("#partage").onclick = (ev) => { if (ev.target.id === "partage") fermer(); };
+
+// ---------- Édition ----------
+function editer(ev) {
+  let bl = blocs(ev);
+  const page = $("#page");
+  page.innerHTML = `
+    <div class="barre"><button id="retour">‹ Retour à la liste</button><strong style="color:var(--bleu)">${ev.updatedAt ? "Modifier l'événement" : "Nouvel événement"}</strong></div>
+
+    <div class="panneau"><h2>Événement</h2><div class="champs">
+      <label class="champ">Nom<input type="text" id="f-name"></label>
+      <label class="champ">Date<input type="date" id="f-date"></label>
+      <label class="champ">Durée de tournage : <b id="f-dur-v"></b><input type="range" id="f-dur" min="5" max="15"></label>
+      <label class="champ">Compte à rebours (s)<input type="number" id="f-cd" min="0" max="10"></label>
+      <label class="champ">Cadence demandée<select id="f-fps"><option>240</option><option>120</option><option>60</option><option>30</option></select></label>
+      <label class="champ">Musique<select id="f-music"><option value="borne">Choisie sur la borne</option><option value="">Pas de musique</option></select></label>
+    </div>
+    <label class="case"><input type="checkbox" id="f-front"> Caméra avant (selfie)</label></div>
+
+    <div class="panneau"><h2>Effets de vitesse</h2>
+      <div class="barre" id="modeles"></div>
+      <div class="timeline" id="tl"></div>
+      <div class="note" id="tl-resume"></div>
+      <div id="tl-blocs"></div>
+      <button id="tl-ajout">+ Ajouter un moment</button>
+      <label class="case"><input type="checkbox" id="f-boom"> Boomerang : la fin de la vidéo se rembobine (2,5 s)</label>
+      <label class="case"><input type="checkbox" id="f-choix"> L'invité choisit son effet avant de tourner</label></div>
+
+    <div class="panneau"><h2>Filtre couleur</h2><div class="filtres" id="filtres"></div></div>
+
+    <div class="panneau"><h2>Texte sur la vidéo</h2><div class="champs">
+      <label class="champ">Texte (vide = aucun)<input type="text" id="f-text" placeholder="Julie &amp; Marc, #GalaRotary…"></label></div>
+      <label class="case"><input type="checkbox" id="f-tdate"> Ajouter la date de l'événement</label>
+      <label class="case"><input type="checkbox" id="f-ttop"> Texte en haut (sinon en bas)</label></div>
+
+    <div class="panneau"><h2>Images (format vertical 1080 × 1920)</h2><div class="images" id="images"></div>
+      <div class="champs" style="margin-top:12px">
+        <label class="champ">Durée de l'image de début (s)<input type="number" id="f-introMs" min="0" max="10" step="0.5"></label>
+        <label class="champ">Durée de l'image de fin (s)<input type="number" id="f-outroMs" min="0" max="10" step="0.5"></label></div></div>
+
+    <div class="panneau"><h2>Borne</h2><label class="case"><input type="checkbox" id="f-attract"> Écran d'attente animé après 30 s sans activité</label></div>
+
+    <div class="barre"><button class="primaire" id="enregistrer">Enregistrer</button><button id="annuler">Annuler</button><span class="note" id="f-etat"></span></div>`;
+
+  const v = (id) => $("#f-" + id);
+  v("name").value = ev.name; v("date").value = ev.date || ""; v("dur").value = ev.durationSec || 10; v("cd").value = ev.countdownSec ?? 3;
+  v("fps").value = String(ev.fps || 120); v("front").checked = ev.frontCamera !== false;
+  if (ev.music && ev.music !== "borne") v("music").insertAdjacentHTML("beforeend", `<option value="${esc(ev.music)}">Morceau choisi sur le téléphone</option>`);
+  v("music").value = ev.music ?? "borne";
+  v("boom").checked = !!ev.boomerang; v("choix").checked = !!ev.guestChoice; v("text").value = ev.text || "";
+  v("tdate").checked = !!ev.textDate; v("ttop").checked = !!ev.textTop; v("attract").checked = ev.attract !== false;
+  v("introMs").value = (ev.introMs ?? 2000) / 1000; v("outroMs").value = (ev.outroMs ?? 2500) / 1000;
+  const majDuree = () => v("dur-v").textContent = v("dur").value + " s";
+  majDuree();
+
+  // Minutage
+  function dessiner() {
+    const total = bl.reduce((s, b) => s + b[1], 0) || 1, fps = +v("fps").value;
+    $("#tl").innerHTML = bl.map(([t, s]) => `<div style="flex:${s};background:${TYPES[t][1]}">${TYPES[t][0]}</div>`).join("");
+    const sortie = bl.reduce((s, [t, d]) => s + d / vitesse(t, fps), 0);
+    $("#tl-resume").textContent = `Tournage découpé : ${total} s → vidéo d'environ ${sortie.toFixed(1)} s (à ${fps} i/s, hors images de début et de fin). Les moments sont mis à l'échelle de la durée de tournage.`;
+    $("#tl-blocs").innerHTML = bl.map(([t, s], i) => `<div class="bloc"><span class="pt" style="background:${TYPES[t][1]}"></span>
+      <select data-i="${i}" class="b-type">${Object.entries(TYPES).map(([k, [n]]) => `<option value="${k}" ${k === t ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <input type="number" class="b-sec" data-i="${i}" value="${s}" min="0.5" max="15" step="0.5" style="width:80px"> s
+      <button class="b-sup" data-i="${i}">✕</button></div>`).join("");
+    document.querySelectorAll(".b-type").forEach(e => e.onchange = () => { bl[e.dataset.i][0] = e.value; dessiner(); });
+    document.querySelectorAll(".b-sec").forEach(e => e.onchange = () => { bl[e.dataset.i][1] = Math.max(.5, +e.value || .5); dessiner(); });
+    document.querySelectorAll(".b-sup").forEach(e => e.onclick = () => { if (bl.length > 1) { bl.splice(+e.dataset.i, 1); dessiner(); } });
+  }
+  $("#modeles").innerHTML = `<span class="note">Modèles :</span>` + Object.entries(MODELES).map(([k, [n]]) => `<button data-m="${k}">${n}</button>`).join("");
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { ev.profile = b.dataset.m; bl = modele(b.dataset.m, +v("dur").value); dessiner(); });
+  $("#tl-ajout").onclick = () => { bl.push(["N", 2]); dessiner(); };
+  v("fps").onchange = dessiner;
+  v("dur").oninput = () => {
+    majDuree();
+    const total = bl.reduce((s, b) => s + b[1], 0);
+    if (total > 0) bl = bl.map(([t, s]) => [t, Math.max(.5, Math.round(s * v("dur").value / total * 2) / 2)]);
+    dessiner();
+  };
+  dessiner();
+
+  // Filtres
+  let filtre = ev.filter || "aucun";
+  function filtres() {
+    $("#filtres").innerHTML = FILTRES.map(([id, n, css]) => `<div class="filtre ${id === filtre ? "choisi" : ""}" data-f="${id}"><div class="apercu" style="filter:${css}"></div>${n}</div>`).join("");
+    document.querySelectorAll("[data-f]").forEach(e => e.onclick = () => { filtre = e.dataset.f; filtres(); });
+  }
+  filtres();
+
+  // Images
+  const IMAGES = [["overlay", "Cadre / logo par-dessus (PNG transparent)"], ["intro", "Image de début"], ["outro", "Image de fin"]];
+  const nouvelles = {};
+  $("#images").innerHTML = IMAGES.map(([k, n]) => `<div class="image"><b>${n}</b><img id="img-${k}" alt="" style="display:none">
+    <div class="note" id="img-${k}-etat">${ev[k + "Id"] ? "chargement de l'aperçu…" : "aucune"}</div>
+    <input type="file" accept="image/*" id="img-${k}-fichier" style="display:none">
+    <button onclick="document.getElementById('img-${k}-fichier').click()">Choisir…</button>
+    <button id="img-${k}-retirer">Retirer</button></div>`).join("");
+  IMAGES.forEach(([k]) => {
+    const img = $("#img-" + k), etat = $("#img-" + k + "-etat");
+    if (ev[k + "Id"]) appel("asset.get", { fileId: ev[k + "Id"] })
+      .then(r => { img.src = `data:${r.mime};base64,${r.data}`; img.style.display = ""; etat.textContent = "image actuelle"; })
+      .catch(() => etat.textContent = "aperçu indisponible");
+    $("#img-" + k + "-fichier").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      nouvelles[k] = await en1080(f, k === "overlay");
+      img.src = nouvelles[k]; img.style.display = ""; etat.textContent = "nouvelle image (envoyée à l'enregistrement)";
+    };
+    $("#img-" + k + "-retirer").onclick = () => { nouvelles[k] = null; img.style.display = "none"; etat.textContent = "aucune"; };
+  });
+
+  $("#retour").onclick = $("#annuler").onclick = liste;
+  $("#enregistrer").onclick = async () => {
+    const etat = $("#f-etat"); etat.textContent = "Enregistrement…";
+    try {
+      Object.assign(ev, {
+        name: v("name").value.trim() || "Événement", date: v("date").value, durationSec: +v("dur").value, countdownSec: +v("cd").value,
+        fps: +v("fps").value, frontCamera: v("front").checked, camV2: true, music: v("music").value,
+        timeline: bl.map(([t, s]) => `${t}:${(+s).toFixed(1)}`).join(","), boomerang: v("boom").checked, guestChoice: v("choix").checked,
+        filter: filtre, text: v("text").value.trim(), textDate: v("tdate").checked, textTop: v("ttop").checked,
+        attract: v("attract").checked, introMs: Math.round(+v("introMs").value * 1000), outroMs: Math.round(+v("outroMs").value * 1000),
+      });
+      delete ev.fromFolder; delete ev.videoCount; delete ev.folderId;
+      for (const [k] of IMAGES) {
+        if (!(k in nouvelles)) continue;
+        if (nouvelles[k] === null) { ev[k + "Id"] = null; continue; }
+        etat.textContent = "Envoi de l'image…";
+        const r = await appel("asset.put", { eventId: ev.id, eventName: ev.name, eventDate: ev.date, field: k, mime: "image/png", data: nouvelles[k].split(",")[1] });
+        ev[k + "Id"] = r.fileId;
+      }
+      ev.updatedAt = Date.now();
+      await appel("events.save", { event: ev });
+      toast("Événement enregistré. Le téléphone le recevra à sa prochaine synchronisation.");
+      await charger();
+    } catch (e) { etat.textContent = "Erreur : " + e.message; }
+  };
+}
+
+/** Met une image au format 1080 x 1920 (recadrée au centre), en PNG. */
+function en1080(fichier, transparent) {
+  return new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+      const g = c.getContext("2d");
+      if (!transparent) { g.fillStyle = "#000"; g.fillRect(0, 0, 1080, 1920); }
+      const r = Math.max(1080 / im.width, 1920 / im.height), w = im.width * r, h = im.height * r;
+      g.drawImage(im, (1080 - w) / 2, (1920 - h) / 2, w, h);
+      ok(c.toDataURL("image/png"));
+    };
+    im.onerror = ko;
+    im.src = URL.createObjectURL(fichier);
+  });
+}
+
+if (!API) $("#page").innerHTML = `<div class="message">Serveur pas encore configuré.</div>`;
+else if (!secret) ecranConnexion();
+else charger().catch(e => ecranConnexion(e.message));
+</script>
+</body>
+</html>

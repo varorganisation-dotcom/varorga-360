@@ -91,7 +91,10 @@
   }
 
   if (!window.VARORGA360_API) message("Galerie pas encore configurée.");
-  else if (!ev) message("Lien incomplet. Scannez à nouveau le QR code.");
+  else if (!ev) {
+    document.getElementById("titre").textContent = "Galerie";
+    message('Scannez le QR code de votre événement pour voir les vidéos.<br><br><a class="bouton second" href="admin.html" style="max-width:280px;margin:0 auto">Espace organisateur</a>');
+  }
   else (vid ? uneVideo() : galerie()).catch(() => message("Impossible de charger la vidéo. Vérifiez votre connexion et rechargez la page."));
 </script>
 </body>

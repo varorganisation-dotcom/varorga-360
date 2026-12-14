@@ -83,7 +83,7 @@ object Uploader {
     }
 
     /** POST JSON vers l'Apps Script (qui répond par une redirection 302 qu'on suit en GET). */
-    private fun postJson(url: String, payload: JSONObject): JSONObject {
+    fun postJson(url: String, payload: JSONObject): JSONObject {
         var conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true

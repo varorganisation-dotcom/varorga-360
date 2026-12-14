@@ -14,6 +14,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         render()
         Uploader.schedule(this)
+        // Synchronisation automatique avec le back-office (au plus toutes les 2 minutes)
+        if (System.currentTimeMillis() - Store.lastSync(this) > 120_000) Sync.start(this) { ok, _ -> if (ok && !isFinishing) render() }
     }
 
     private fun render() {
@@ -66,6 +68,14 @@ class MainActivity : AppCompatActivity() {
                     .show()
             })
         }
+
+        col.addView(Ui.button(this, "⟳  Synchroniser avec le PC") {
+            android.widget.Toast.makeText(this, "Synchronisation…", android.widget.Toast.LENGTH_SHORT).show()
+            Sync.start(this) { _, msg ->
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                render()
+            }
+        })
 
         val vids = Store.videos(this)
         val pending = vids.count { !it.uploaded }

@@ -58,6 +58,7 @@ class CameraRecorder(private val ctx: Context) {
         texture: SurfaceTexture,
         front: Boolean,
         wantedFps: Int,
+        allowHighSpeed: Boolean,
         onReady: (Mode) -> Unit,
         onError: (String) -> Unit,
     ) {
@@ -69,8 +70,8 @@ class CameraRecorder(private val ctx: Context) {
             val chars = manager.getCameraCharacteristics(id)
             orientationHint = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
 
-            val candidates = buildModes(chars, wantedFps)
-            Log.i(TAG, "Modes candidats : $candidates")
+            val candidates = buildModes(chars, wantedFps).filter { allowHighSpeed || !it.highSpeed }
+            Store.log(ctx, "Caméra $id, modes possibles : $candidates")
 
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(cam: CameraDevice) {
@@ -144,13 +145,13 @@ class CameraRecorder(private val ctx: Context) {
                     }
                 }
                 override fun onConfigureFailed(s: CameraCaptureSession) {
-                    Log.w(TAG, "Session refusée en $m")
+                    Store.log(ctx, "Session refusée en $m")
                     tryModes(cam, texture, modes, index + 1, onReady, onError)
                 }
             })
             cam.createCaptureSession(config)
         } catch (e: Exception) {
-            Log.w(TAG, "Mode $m impossible", e)
+            Store.log(ctx, "Mode $m impossible : ${e.javaClass.simpleName} ${e.message}")
             tryModes(cam, texture, modes, index + 1, onReady, onError)
         }
     }
@@ -203,7 +204,10 @@ class CameraRecorder(private val ctx: Context) {
         val r = recorder ?: return false
         recorder = null
         isRecording = false
-        val ok = try { r.stop(); true } catch (e: Exception) { Log.w(TAG, "stop", e); false }
+        val ok = try { r.stop(); true } catch (e: Exception) {
+            Store.log(ctx, "Arrêt de l'enregistrement en échec ($mode) : ${e.javaClass.simpleName} ${e.message}")
+            false
+        }
         r.release()
         try { repeat(previewOnly = true) } catch (e: Exception) { Log.w(TAG, "aperçu", e) }
         return ok

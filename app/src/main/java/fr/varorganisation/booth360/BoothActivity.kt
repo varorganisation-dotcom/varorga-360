@@ -232,7 +232,7 @@ class BoothActivity : AppCompatActivity() {
         val cam = CameraRecorder(this)
         camera = cam
         info.text = "Ouverture de la caméra…"
-        cam.open(texture.surfaceTexture!!, ev.frontCamera, ev.fps,
+        cam.open(texture.surfaceTexture!!, ev.frontCamera, ev.fps, !Store.highSpeedBroken(this),
             onReady = { mode ->
                 main.post {
                     fitPreview()
@@ -280,9 +280,10 @@ class BoothActivity : AppCompatActivity() {
         val rush = File(Store.tmpDir(this), "rush.mp4").apply { delete() }
         try {
             cam.startRecording(rush)
+            Store.log(this, "Tournage démarré en ${cam.mode}")
         } catch (e: Exception) {
-            Toast.makeText(this, "Tournage impossible : ${e.message}", Toast.LENGTH_LONG).show()
-            backToReady(); return
+            takeFailed("Le tournage n'a pas pu démarrer : ${e.javaClass.simpleName} ${e.message}")
+            return
         }
         state = State.RECORDING
         val start = System.currentTimeMillis()
@@ -303,9 +304,10 @@ class BoothActivity : AppCompatActivity() {
         val fps = cam.mode?.fps ?: 30
         val ok = cam.stopRecording()
         if (!ok || !rush.exists() || rush.length() < 1000) {
-            Toast.makeText(this, "Le tournage a échoué, on recommence", Toast.LENGTH_LONG).show()
-            backToReady(); return
+            takeFailed("Le fichier vidéo est vide ou illisible (taille ${rush.length()} octets).")
+            return
         }
+        Store.log(this, "Rush OK : ${rush.length() / 1024} Ko en ${cam.mode}")
         state = State.PROCESSING
         bigText.textSize = 40f
         bigText.text = "Montage…"
@@ -326,10 +328,33 @@ class BoothActivity : AppCompatActivity() {
                     Uploader.schedule(this)
                     showResult(rec)
                 } else {
-                    Toast.makeText(this, "Montage échoué : $err", Toast.LENGTH_LONG).show()
+                    Store.log(this, "Montage en échec : $err")
+                    showError("Le montage a échoué", "$err\n\nLe tournage, lui, a fonctionné (${camera?.mode}). Envoie une capture de cet écran.")
                     backToReady()
                 }
             })
+    }
+
+    /** Échec du tournage : si c'était en ralenti, on repasse en mode normal automatiquement. */
+    private fun takeFailed(detail: String) {
+        val mode = camera?.mode
+        Store.log(this, "Échec du tournage en $mode : $detail")
+        state = State.STARTING
+        if (mode?.highSpeed == true) {
+            Store.setHighSpeedBroken(this, true)
+            camera?.close(); camera = null
+            showError("Ralenti refusé par le téléphone",
+                "Le téléphone n'a pas accepté le tournage en $mode.\nL'appli repasse en mode normal (60 ou 30 i/s). Réessaie.\n\nDétail : $detail")
+            openCamera()
+        } else {
+            showError("Le tournage a échoué", "Mode : $mode\n\n$detail\n\nEnvoie une capture de cet écran.")
+            backToReady()
+        }
+    }
+
+    private fun showError(title: String, msg: String) {
+        android.app.AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+            .setPositiveButton("OK", null).show()
     }
 
     private fun showResult(rec: VideoRecord) {

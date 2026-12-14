@@ -188,6 +188,26 @@ object Store {
 
     fun track(ctx: Context, id: String?) = tracks(ctx).firstOrNull { it.id == id }
 
+    // ---------- Journal des erreurs (pour le dépannage) ----------
+    private fun logFile(ctx: Context) = File(ctx.filesDir, "journal.txt")
+
+    @Synchronized
+    fun log(ctx: Context, msg: String) {
+        val f = logFile(ctx)
+        val line = SimpleDateFormat("dd/MM HH:mm:ss", Locale.FRANCE).format(Date()) + "  " + msg + "\n"
+        f.appendText(line)
+        if (f.length() > 200_000) f.writeText(f.readText().takeLast(100_000))
+        android.util.Log.i("VarOrga360", msg)
+    }
+
+    fun readLog(ctx: Context): String = logFile(ctx).takeIf { it.exists() }?.readText()?.lines()?.takeLast(80)?.joinToString("\n") ?: "(vide)"
+
+    fun clearLog(ctx: Context) { logFile(ctx).delete() }
+
+    /** Le téléphone a refusé le tournage en haute vitesse : on ne réessaie plus (réactivable dans les réglages). */
+    fun highSpeedBroken(ctx: Context) = prefs(ctx).getBoolean("hsBroken", false)
+    fun setHighSpeedBroken(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("hsBroken", v).apply()
+
     // ---------- Réglages généraux ----------
     const val DEFAULT_GALLERY = "https://varorganisation-dotcom.github.io/varorga-360/"
 

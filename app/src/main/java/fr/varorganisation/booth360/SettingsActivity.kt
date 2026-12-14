@@ -38,6 +38,28 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, "Réglages enregistrés", Toast.LENGTH_SHORT).show()
             finish()
         })
+        col.addView(Ui.spacer(this, 24))
+        col.addView(Ui.title(this, "Dépannage"))
+        if (Store.highSpeedBroken(this)) {
+            col.addView(Ui.label(this, "Le ralenti haute vitesse est désactivé (le téléphone l'a refusé).", 13f))
+            col.addView(Ui.button(this, "Réessayer le ralenti haute vitesse") {
+                Store.setHighSpeedBroken(this, false)
+                Toast.makeText(this, "Le ralenti sera réessayé au prochain lancement de la borne", Toast.LENGTH_LONG).show()
+            })
+        }
+        col.addView(Ui.button(this, "Voir le journal des erreurs") {
+            val text = android.widget.TextView(this).apply {
+                text = Store.readLog(this@SettingsActivity)
+                textSize = 11f
+                setTextIsSelectable(true)
+                val p = Ui.dp(this@SettingsActivity, 12); setPadding(p, p, p, p)
+            }
+            android.app.AlertDialog.Builder(this).setTitle("Journal")
+                .setView(android.widget.ScrollView(this).apply { addView(text) })
+                .setPositiveButton("Fermer", null)
+                .setNeutralButton("Effacer") { _, _ -> Store.clearLog(this) }
+                .show()
+        })
         setContentView(scroll)
     }
 }

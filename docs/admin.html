@@ -94,7 +94,8 @@ const API = window.VARORGA360_API;
 const GALERIE = location.origin + location.pathname.replace(/admin\.html$/, "");
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let secret = localStorage.getItem("vo360-secret") || "";
+let session = localStorage.getItem("vo360-session") || "";
+let monEmail = localStorage.getItem("vo360-email") || "";
 let evenements = [];
 let onglet = "avenir";
 
@@ -131,7 +132,7 @@ function nouvelEvenement() {
 
 // ---------- Serveur ----------
 async function appel(action, donnees = {}) {
-  const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, secret, ...donnees }) });
+  const r = await fetch(API, { method: "POST", body: JSON.stringify({ action, session, ...donnees }) });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || "refus du serveur");
   return j;
@@ -139,30 +140,58 @@ async function appel(action, donnees = {}) {
 
 function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2600); }
 
-// ---------- Connexion ----------
+// ---------- Connexion (adresse mail + code reçu par mail) ----------
 function ecranConnexion(erreur) {
   $("#deconnexion").style.display = "none";
+  $("#etat").textContent = "";
   $("#page").innerHTML = `<div class="panneau" style="max-width:420px;margin:40px auto">
     <h2>Connexion</h2>
-    <p class="note">Tape le code secret du Drive (le même que dans l'appli du téléphone). Il reste enregistré sur ce PC.</p>
-    <input type="password" id="code" style="width:100%" placeholder="Code secret">
-    <p style="color:var(--rouge)">${esc(erreur || "")}</p>
-    <button class="primaire" id="entrer" style="width:100%">Entrer</button></div>`;
-  $("#entrer").onclick = async () => {
-    secret = $("#code").value.trim();
-    try { await charger(); localStorage.setItem("vo360-secret", secret); }
-    catch (e) { ecranConnexion("Code refusé : " + e.message); }
+    <p class="note">Entre ton adresse mail : tu reçois un code à 6 chiffres. Tu restes connecté 30 jours sur cet ordinateur.</p>
+    <input type="text" id="email" style="width:100%" placeholder="adresse@mail.fr" value="${esc(monEmail)}" autocomplete="email">
+    <p style="color:var(--rouge)" id="err">${esc(erreur || "")}</p>
+    <button class="primaire" id="envoyer" style="width:100%">Recevoir mon code</button>
+    <div id="etape2" style="display:none;margin-top:16px">
+      <p class="note" id="info"></p>
+      <input type="text" id="code" style="width:100%;font-size:22px;letter-spacing:6px;text-align:center" inputmode="numeric" maxlength="6" placeholder="······">
+      <button class="primaire" id="valider" style="width:100%;margin-top:10px">Se connecter</button>
+    </div></div>`;
+  $("#envoyer").onclick = async () => {
+    const email = $("#email").value.trim();
+    $("#err").textContent = ""; $("#envoyer").disabled = true; $("#envoyer").textContent = "Envoi…";
+    try {
+      const r = await appel("auth.request", { email });
+      monEmail = email; localStorage.setItem("vo360-email", email);
+      if (r.attente) {
+        $("#page").innerHTML = `<div class="panneau" style="max-width:420px;margin:40px auto"><h2>Demande envoyée</h2>
+          <p>Ton adresse n'a pas encore accès. Une demande a été envoyée à Var Organisation : dès qu'elle est acceptée, reviens ici et entre à nouveau ton adresse.</p>
+          <button onclick="ecranConnexion()">Retour</button></div>`;
+        return;
+      }
+      $("#etape2").style.display = ""; $("#info").textContent = "Code envoyé à " + email + " (pense à regarder les indésirables).";
+      $("#envoyer").textContent = "Renvoyer un code"; $("#envoyer").disabled = false; $("#code").focus();
+    } catch (e) { $("#err").textContent = e.message; $("#envoyer").disabled = false; $("#envoyer").textContent = "Recevoir mon code"; }
   };
-  $("#code").onkeydown = (e) => { if (e.key === "Enter") $("#entrer").click(); };
+  $("#email").onkeydown = (e) => { if (e.key === "Enter") $("#envoyer").click(); };
+  $("#valider").onclick = async () => {
+    try {
+      const r = await appel("auth.verify", { email: $("#email").value.trim(), code: $("#code").value.trim() });
+      session = r.session; localStorage.setItem("vo360-session", session);
+      await charger();
+    } catch (e) { $("#err").textContent = e.message; }
+  };
+  $("#code").onkeydown = (e) => { if (e.key === "Enter") $("#valider").click(); };
 }
-$("#deconnexion").onclick = () => { localStorage.removeItem("vo360-secret"); secret = ""; ecranConnexion(); };
+$("#deconnexion").onclick = async () => {
+  try { await appel("auth.logout"); } catch (e) {}
+  localStorage.removeItem("vo360-session"); session = ""; ecranConnexion();
+};
 
 async function charger() {
   $("#etat").textContent = "Chargement…";
   const j = await appel("events.list");
   evenements = j.events.filter(e => !e.deleted);
-  $("#etat").textContent = "";
   $("#deconnexion").style.display = "";
+  $("#etat").textContent = monEmail;
   liste();
 }
 
@@ -407,7 +436,7 @@ function en1080(fichier, transparent) {
 }
 
 if (!API) $("#page").innerHTML = `<div class="message">Serveur pas encore configuré.</div>`;
-else if (!secret) ecranConnexion();
+else if (!session) ecranConnexion();
 else charger().catch(e => ecranConnexion(e.message));
 </script>
 </body>

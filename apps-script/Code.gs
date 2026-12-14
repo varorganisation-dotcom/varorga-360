@@ -42,7 +42,15 @@ function eventFolder_(eventId, eventName, eventDate) {
 function doPost(e) {
   try {
     var p = JSON.parse(e.postData.contents);
-    if (!secret_() || p.secret !== secret_()) return json_({ ok: false, error: 'code secret incorrect' });
+
+    // ---------- Connexion de l'espace organisateur (adresse mail + code reçu par mail) ----------
+    if (p.action === 'auth.request') return json_(authRequest_(p.email));
+    if (p.action === 'auth.verify') return json_(authVerify_(p.email, p.code));
+    if (p.action === 'auth.logout') { if (p.session) PropertiesService.getScriptProperties().deleteProperty('sess_' + p.session); return json_({ ok: true }); }
+
+    // Accès : code secret (téléphone) ou session ouverte (espace organisateur)
+    var autorise = (secret_() && p.secret === secret_()) || sessionEmail_(p.session);
+    if (!autorise) return json_({ ok: false, error: p.session ? 'session expirée, reconnecte-toi' : 'code secret incorrect' });
 
     if (p.action === 'init') {
       var folder = eventFolder_(p.eventId, p.eventName, p.eventDate);
@@ -96,6 +104,7 @@ function doPost(e) {
  *   ?e=<idEvenement>&v=<idVideo> une vidéo (ready=false si pas encore envoyée)
  */
 function doGet(e) {
+  if (e.parameter.approuver) return approuver_(e.parameter.approuver);
   var eventId = cleanId_(e.parameter.e);
   var videoId = cleanId_(e.parameter.v);
   if (!eventId) return json_({ ok: false, error: 'événement manquant' });
@@ -210,11 +219,93 @@ function putAsset_(p) {
   return { ok: true, fileId: file.getId() };
 }
 
+// ---------------- Connexion par mail ----------------
+var SESSION_JOURS = 30;
+
+function proprietaire_() { return String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); }
+
+function admins_() {
+  var l = (PropertiesService.getScriptProperties().getProperty('ADMINS') || '').toLowerCase().split(',');
+  l.push(proprietaire_());
+  return l.map(function (x) { return x.trim(); }).filter(String);
+}
+
+function propre_(email) { return String(email || '').trim().toLowerCase(); }
+
+function authRequest_(email) {
+  email = propre_(email);
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return { ok: false, error: 'adresse mail invalide' };
+  var props = PropertiesService.getScriptProperties();
+  if (admins_().indexOf(email) < 0) {
+    // Inscription : demande d'accès envoyée au propriétaire
+    var jeton = Utilities.getUuid().replace(/-/g, '');
+    props.setProperty('demande_' + jeton, email);
+    var lien = ScriptApp.getService().getUrl() + '?approuver=' + jeton;
+    MailApp.sendEmail({
+      to: proprietaire_(),
+      subject: 'VarOrga 360 : demande d\'accès de ' + email,
+      htmlBody: '<p><b>' + email + '</b> demande l\'accès à l\'espace organisateur VarOrga 360.</p>' +
+        '<p><a href="' + lien + '" style="background:#2E7BBF;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Autoriser cet accès</a></p>' +
+        '<p>Si tu ne connais pas cette personne, ignore ce mail.</p>'
+    });
+    return { ok: true, attente: true };
+  }
+  var code = String(Math.floor(100000 + Math.random() * 900000));
+  CacheService.getScriptCache().put('code_' + email, code, 600);
+  MailApp.sendEmail({
+    to: email,
+    subject: 'VarOrga 360 : ton code de connexion ' + code,
+    htmlBody: '<p>Ton code de connexion à l\'espace organisateur VarOrga 360 :</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">' + code + '</p><p>Il est valable 10 minutes.</p>'
+  });
+  return { ok: true };
+}
+
+function authVerify_(email, code) {
+  email = propre_(email);
+  var cache = CacheService.getScriptCache();
+  var bon = cache.get('code_' + email);
+  if (!bon || String(code).trim() !== bon) return { ok: false, error: 'code incorrect ou expiré' };
+  cache.remove('code_' + email);
+  var props = PropertiesService.getScriptProperties();
+  // Ménage des sessions expirées
+  var all = props.getProperties(), now = Date.now();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('sess_') === 0 && Number(all[k].split('|')[1]) < now) props.deleteProperty(k); });
+  var session = Utilities.getUuid().replace(/-/g, '');
+  props.setProperty('sess_' + session, email + '|' + (now + SESSION_JOURS * 86400000));
+  return { ok: true, session: session, email: email };
+}
+
+function sessionEmail_(session) {
+  if (!session) return null;
+  var v = PropertiesService.getScriptProperties().getProperty('sess_' + String(session).replace(/[^a-z0-9]/gi, ''));
+  if (!v) return null;
+  var parts = v.split('|');
+  if (Number(parts[1]) < Date.now()) return null;
+  return admins_().indexOf(parts[0]) >= 0 ? parts[0] : null;
+}
+
+function approuver_(jeton) {
+  var props = PropertiesService.getScriptProperties();
+  var cle = 'demande_' + String(jeton).replace(/[^a-z0-9]/gi, '');
+  var email = props.getProperty(cle);
+  var msg;
+  if (!email) msg = 'Demande introuvable ou déjà traitée.';
+  else {
+    var l = (props.getProperty('ADMINS') || '').split(',').filter(String);
+    if (l.indexOf(email) < 0) l.push(email);
+    props.setProperty('ADMINS', l.join(','));
+    props.deleteProperty(cle);
+    msg = 'Accès accordé à ' + email + '. Cette personne peut maintenant se connecter avec son adresse mail.';
+  }
+  return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;text-align:center;padding:40px"><h2 style="color:#2E7BBF">VarOrga 360</h2><p>' + msg + '</p></div>');
+}
+
 /** À lancer une fois depuis l'éditeur pour autoriser l'accès au Drive. */
 function autoriser() {
   rootFolder_();
   UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user', {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
   });
+  MailApp.getRemainingDailyQuota();
   Logger.log('OK, dossier ' + ROOT_NAME + ' prêt. SECRET réglé : ' + (secret_() ? 'oui' : 'NON'));
 }

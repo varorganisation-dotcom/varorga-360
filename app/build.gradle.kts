@@ -58,7 +58,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
 
-    val media3 = "1.9.0"
+    // 1.10+ : setSpeed() refait, corrige le blocage sur vidéo sans son (androidx/media#3006)
+    val media3 = "1.11.1"
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")

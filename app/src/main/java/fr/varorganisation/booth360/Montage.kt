@@ -20,7 +20,6 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -52,7 +51,7 @@ class Montage(private val ctx: Context) {
         out: File,
         onProgress: (Int) -> Unit,
         onDone: (Boolean, String?) -> Unit,
-    ) = runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, frameworkMuxer = false)
+    ) = runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = true)
 
     private fun runAttempt(
         ev: EventConfig,
@@ -62,7 +61,7 @@ class Montage(private val ctx: Context) {
         out: File,
         onProgress: (Int) -> Unit,
         onDone: (Boolean, String?) -> Unit,
-        frameworkMuxer: Boolean,
+        withSpeed: Boolean,
     ) {
         val frame = Presentation.createForWidthAndHeight(W, H, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
 
@@ -74,12 +73,12 @@ class Montage(private val ctx: Context) {
             clipEffects += OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
         }
         val rushDurationUs = durationUs(rush)
-        val clip = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
-            // Pas de setRemoveAudio(true) : bug Media3 1.9.0 (blocage avec setSpeed, androidx/media#3006).
-            // Le rush n'a pas de piste son et la séquence est « vidéo seule ».
-            .setSpeed(SpeedProfiles.provider(ev.profile, rushFps, rushDurationUs))
+        val clipBuilder = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
+            // Pas de setRemoveAudio(true) : le rush n'a pas de piste son et la séquence est « vidéo seule ».
             .setEffects(Effects(emptyList(), clipEffects))
-            .build()
+            .setFrameRate(30) // Media3 1.10+ : cadence maximale de sortie (fichier plus léger)
+        if (withSpeed) clipBuilder.setSpeed(SpeedProfiles.provider(ev.profile, rushFps, rushDurationUs))
+        val clip = clipBuilder.build()
 
         // --- Séquence vidéo ---
         val items = mutableListOf<EditedMediaItem>()
@@ -102,10 +101,7 @@ class Montage(private val ctx: Context) {
 
         val composition = Composition.Builder(sequences).build()
 
-        val builder = Transformer.Builder(ctx)
-        // 2e essai : assembleur MP4 d'Android (MediaMuxer) au lieu de celui de Media3.
-        if (frameworkMuxer) builder.setMuxerFactory(DefaultMuxer.Factory())
-        val t = builder
+        val t = Transformer.Builder(ctx)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setEncoderFactory(
                 DefaultEncoderFactory.Builder(ctx)
@@ -127,10 +123,11 @@ class Montage(private val ctx: Context) {
                         var c: Throwable? = exportException
                         while (c != null) { append(" | ").append(c.javaClass.simpleName).append(": ").append(c.message); c = c.cause }
                     }
-                    Store.log(ctx, "Montage (assembleur ${if (frameworkMuxer) "Android" else "Media3"}) en échec : $detail")
+                    Store.log(ctx, "Montage (${if (withSpeed) "avec" else "sans"} effet de vitesse) en échec : $detail")
                     out.delete()
-                    if (!frameworkMuxer) {
-                        main.post { runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, frameworkMuxer = true) }
+                    if (withSpeed) {
+                        // Secours : on produit quand même la vidéo, sans effet de vitesse.
+                        main.post { runAttempt(ev, rush, rushFps, musicPath, out, onProgress, onDone, withSpeed = false) }
                     } else {
                         onDone(false, detail)
                     }

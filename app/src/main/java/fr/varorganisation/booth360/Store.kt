@@ -205,8 +205,13 @@ object Store {
     fun clearLog(ctx: Context) { logFile(ctx).delete() }
 
     /** Le téléphone a refusé le tournage en haute vitesse : on ne réessaie plus (réactivable dans les réglages). */
-    fun highSpeedBroken(ctx: Context) = prefs(ctx).getBoolean("hsBroken", false)
-    fun setHighSpeedBroken(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("hsBroken", v).apply()
+    // Mémorisé avec le numéro de version : une nouvelle version de l'appli retente le ralenti.
+    private fun appVersion(ctx: Context): Long =
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+
+    fun highSpeedBroken(ctx: Context) = prefs(ctx).getLong("hsBrokenVersion", -1) == appVersion(ctx)
+    fun setHighSpeedBroken(ctx: Context, v: Boolean) =
+        prefs(ctx).edit().putLong("hsBrokenVersion", if (v) appVersion(ctx) else -1).apply()
 
     // ---------- Réglages généraux ----------
     const val DEFAULT_GALLERY = "https://varorganisation-dotcom.github.io/varorga-360/"

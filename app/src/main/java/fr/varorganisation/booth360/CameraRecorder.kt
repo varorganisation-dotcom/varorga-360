@@ -162,7 +162,9 @@ class CameraRecorder(private val ctx: Context) {
         val m = mode ?: return
         val req = cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
             addTarget(previewSurface!!)
-            if (!previewOnly) addTarget(recSurface!!)
+            // En haute vitesse, beaucoup de téléphones exigent que la surface d'enregistrement
+            // reçoive les images en permanence (sinon le fichier reste vide).
+            if (!previewOnly || m.highSpeed) addTarget(recSurface!!)
             set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(if (m.highSpeed) m.fps else m.fps, m.fps))
             set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         }.build()
@@ -194,7 +196,7 @@ class CameraRecorder(private val ctx: Context) {
         val m = mode ?: throw IllegalStateException("Caméra pas prête")
         val r = newRecorder(m, recSurface!!, out)
         recorder = r
-        repeat(previewOnly = false)
+        if (!m.highSpeed) repeat(previewOnly = false)
         r.start()
         isRecording = true
     }
@@ -209,7 +211,9 @@ class CameraRecorder(private val ctx: Context) {
             false
         }
         r.release()
-        try { repeat(previewOnly = true) } catch (e: Exception) { Log.w(TAG, "aperçu", e) }
+        if (mode?.highSpeed != true) {
+            try { repeat(previewOnly = true) } catch (e: Exception) { Log.w(TAG, "aperçu", e) }
+        }
         return ok
     }
 

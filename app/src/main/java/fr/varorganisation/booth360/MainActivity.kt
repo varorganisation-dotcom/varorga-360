@@ -12,10 +12,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Fin de n'importe quelle synchronisation : message et accueil mis à jour
+        Sync.listener = { ok, msg ->
+            if (!isFinishing) {
+                android.widget.Toast.makeText(this, (if (ok) "✔ " else "✖ ") + msg, android.widget.Toast.LENGTH_LONG).show()
+                render()
+            }
+        }
+        // Synchronisation automatique avec le back-office (au plus toutes les 2 minutes)
+        if (System.currentTimeMillis() - Store.lastSync(this) > 120_000) Sync.start(this)
         render()
         Uploader.schedule(this)
-        // Synchronisation automatique avec le back-office (au plus toutes les 2 minutes)
-        if (System.currentTimeMillis() - Store.lastSync(this) > 120_000) Sync.start(this) { ok, _ -> if (ok && !isFinishing) render() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Sync.listener = null
     }
 
     private fun render() {
@@ -69,13 +81,16 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        col.addView(Ui.button(this, "⟳  Synchroniser avec le PC") {
-            android.widget.Toast.makeText(this, "Synchronisation…", android.widget.Toast.LENGTH_SHORT).show()
-            Sync.start(this) { _, msg ->
-                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+        col.addView(Ui.button(this, if (Sync.isRunning) "⟳  Synchronisation en cours…" else "⟳  Synchroniser avec le PC") {
+            if (Sync.isRunning) {
+                android.widget.Toast.makeText(this, "Synchronisation déjà en cours : un message s'affichera à la fin.", android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                android.widget.Toast.makeText(this, "Synchronisation…", android.widget.Toast.LENGTH_SHORT).show()
+                Sync.start(this)
                 render()
             }
         })
+        if (Sync.isRunning) col.addView(Ui.label(this, "Téléchargement des réglages, écrans et musiques depuis le PC… (jusqu'à une minute)", 13f))
         Store.syncMessage(this).takeIf { it.isNotBlank() }?.let { col.addView(Ui.label(this, "Dernière synchronisation : $it", 13f)) }
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
         col.addView(Ui.label(this, "Version de l'appli : $version", 12f))

@@ -17,6 +17,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object Sync {
     private val running = AtomicBoolean(false)
+    /** Vrai pendant une synchronisation. */
+    val isRunning get() = running.get()
+    /** Écran prévenu à la fin de chaque synchronisation (l'accueil). */
+    @Volatile var listener: ((Boolean, String) -> Unit)? = null
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val CHAMPS = listOf("overlay", "intro", "outro")
@@ -37,7 +41,7 @@ object Sync {
             }
             val heure = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.FRANCE).format(java.util.Date())
             Store.setSyncMessage(app, (if (res.first) "✔ " else "✖ Échec : ") + res.second + " ($heure)")
-            main.post { onDone?.invoke(res.first, res.second) }
+            main.post { onDone?.invoke(res.first, res.second); listener?.invoke(res.first, res.second) }
         }
     }
 

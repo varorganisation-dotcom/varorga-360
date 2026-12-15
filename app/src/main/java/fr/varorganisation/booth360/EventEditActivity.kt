@@ -188,6 +188,14 @@ class EventEditActivity : AppCompatActivity() {
         }
         if (musicGroup.checkedRadioButtonId == -1) (musicGroup.getChildAt(0) as RadioButton).isChecked = true
         col.addView(musicGroup)
+        col.addView(Ui.button(this, "☁  Choisir une musique du Drive (VARORGA MP3)") {
+            DriveMusic.pick(this) { t ->
+                val existant = musicIds.entries.firstOrNull { it.value == t.id }?.key
+                if (existant != null) { musicGroup.check(existant); return@pick }
+                val rb = RadioButton(this).apply { text = "☁ ${t.name}"; id = android.view.View.generateViewId() }
+                musicGroup.addView(rb); musicIds[rb.id] = t.id; musicGroup.check(rb.id)
+            }
+        })
         col.addView(Ui.label(this, "Les musiques s'ajoutent dans « Musiques en réserve » depuis l'accueil (du téléphone ou du Drive VARORGA MP3). Sur le PC, page Musique : choix dans le Drive et recherche YouTube.", 13f))
 
         col.addView(Ui.spacer(this))

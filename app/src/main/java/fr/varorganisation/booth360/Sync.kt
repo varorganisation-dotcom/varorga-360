@@ -100,6 +100,10 @@ object Sync {
 
         // 5) Musiques du Drive choisies sur le PC : téléchargées pour marcher sans réseau
         for (ev in Store.events(ctx)) {
+            val sMusic = server[ev.id]?.optString("music", "") ?: ""
+            if (sMusic.startsWith("drive:") && ev.music != sMusic && server[ev.id]?.optLong("updatedAt", 0) == ev.updatedAt) {
+                ev.music = sMusic; Store.saveEvent(ctx, ev, touch = false)   // perdue par une ancienne version de l'appli
+            }
             if (!ev.music.startsWith("drive:")) continue
             try { downloadDriveTrack(ctx, ev.music.removePrefix("drive:")) }
             catch (e: Exception) { Store.log(ctx, "Musique du Drive non téléchargée (${ev.name}) : ${e.message}") }

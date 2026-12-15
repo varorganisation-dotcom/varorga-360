@@ -76,40 +76,9 @@ class MusicActivity : AppCompatActivity() {
         render()
     }
 
-    private val exec = java.util.concurrent.Executors.newSingleThreadExecutor()
-
-    /** Liste les musiques du dossier Drive VARORGA MP3 (via le serveur) et en télécharge une. */
     private fun fromDrive() {
-        if (Store.apiSecret(this).isBlank()) { Toast.makeText(this, "Règle d'abord le code secret du Drive (Réglages).", Toast.LENGTH_LONG).show(); return }
-        val attente = AlertDialog.Builder(this).setMessage("Lecture du dossier Drive…").setCancelable(false).show()
-        exec.execute {
-            val res = runCatching { Sync.api(this, "musiques.list").getJSONArray("musiques") }
-            runOnUiThread {
-                attente.dismiss()
-                val arr = res.getOrElse { Toast.makeText(this, "Drive inaccessible : ${it.message}", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                val items = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optLong("taille") <= 25L * 1048576 }
-                if (items.isEmpty()) { Toast.makeText(this, "Aucune musique dans le dossier Drive.", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                val labels = items.map { o ->
-                    val d = o.optString("dossier"); (if (d.isNotBlank()) "[$d]  " else "") + o.optString("nom")
-                }.toTypedArray()
-                AlertDialog.Builder(this).setTitle("Musiques du Drive")
-                    .setItems(labels) { _, i -> download(items[i].getString("id"), items[i].optString("nom")) }
-                    .setNegativeButton("Annuler", null).show()
-            }
-        }
-    }
-
-    private fun download(fileId: String, name: String) {
         if (Store.tracks(this).size >= Store.MAX_TRACKS) { Toast.makeText(this, "Réserve pleine (${Store.MAX_TRACKS} max) : supprime une musique.", Toast.LENGTH_LONG).show(); return }
-        val attente = AlertDialog.Builder(this).setMessage("Téléchargement de « $name »…").setCancelable(false).show()
-        exec.execute {
-            val res = runCatching { Sync.downloadDriveTrack(this, fileId) }
-            runOnUiThread {
-                attente.dismiss()
-                res.onSuccess { Toast.makeText(this, "♪ ${it.name} ajoutée", Toast.LENGTH_SHORT).show(); render() }
-                    .onFailure { Toast.makeText(this, "Téléchargement impossible : ${it.message}", Toast.LENGTH_LONG).show() }
-            }
-        }
+        DriveMusic.pick(this) { render() }
     }
 
     private fun rename(t: Track) {

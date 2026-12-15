@@ -26,6 +26,10 @@ import java.util.Locale
 /** Éditeur du minutage : barre colorée + liste des moments (type, durée). */
 class TimelineEditor(private val ctx: Context, initial: List<Timeline.Block>, private val fps: () -> Int) {
     val blocks = initial.toMutableList()
+    /** Prévenu quand le total des moments change (la durée de tournage suit). */
+    var onTotalChanged: ((Float) -> Unit)? = null
+    /** Boomerang activé : ajouté à la durée finale affichée. */
+    var boomerang: () -> Boolean = { false }
     val view = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val bar = BarView(ctx)
     private val summary = Ui.label(ctx, "", 13f)
@@ -53,11 +57,14 @@ class TimelineEditor(private val ctx: Context, initial: List<Timeline.Block>, pr
 
     private fun fmt(v: Float) = String.format(Locale.FRANCE, "%.1f", v).removeSuffix(",0")
 
-    private fun refresh() {
+    fun refresh() {
         bar.blocks = blocks.toList(); bar.invalidate()
         val total = blocks.sumOf { it.sec.toDouble() }.toFloat()
-        summary.text = "Tournage découpé : ${fmt(total)} s  →  vidéo d'environ ${fmt(Timeline.outputSec(blocks, fps()))} s " +
-            "(à ${fps()} i/s, hors images de début et de fin)"
+        val sortie = Timeline.outputSec(blocks, fps())
+        summary.text = "Tournage : ${fmt(total)} s  →  vidéo d'environ ${fmt(sortie)} s" +
+            (if (boomerang()) " + 2,5 s de boomerang = ${fmt(sortie + 2.5f)} s" else "") +
+            " (à ${fps()} i/s, hors écrans de début et de fin)"
+        onTotalChanged?.invoke(total)
         rows.removeAllViews()
         blocks.forEachIndexed { i, b ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -74,7 +81,7 @@ class TimelineEditor(private val ctx: Context, initial: List<Timeline.Block>, pr
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(small("−") { b.sec = (b.sec - 0.5f).coerceAtLeast(0.5f); refresh() })
             row.addView(TextView(ctx).apply { text = "${fmt(b.sec)} s"; textSize = 15f; gravity = Gravity.CENTER; minWidth = Ui.dp(ctx, 52) })
-            row.addView(small("+") { b.sec = (b.sec + 0.5f).coerceAtMost(15f); refresh() })
+            row.addView(small("+") { b.sec = (b.sec + 0.5f).coerceAtMost(30f); refresh() })
             row.addView(small("✕") { if (blocks.size > 1) { blocks.removeAt(i); refresh() } })
             rows.addView(row)
         }

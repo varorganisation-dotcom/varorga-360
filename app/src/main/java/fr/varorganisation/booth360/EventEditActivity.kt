@@ -76,11 +76,11 @@ class EventEditActivity : AppCompatActivity() {
         val durLabel = Ui.label(this, "")
         col.addView(durLabel)
         val dur = SeekBar(this).apply {
-            max = 10; progress = ev.durationSec - 5
+            max = 25; progress = (ev.durationSec - 5).coerceIn(0, 25)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) {
                     durLabel.text = "Durée de tournage : ${p + 5} s"
-                    durationListener?.invoke(p + 5)
+                    if (u) durationListener?.invoke(p + 5)   // seulement quand on bouge la barre soi-même
                 }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) {}
@@ -117,9 +117,18 @@ class EventEditActivity : AppCompatActivity() {
         col.addView(presets)
         col.addView(timelineEditor.view)
         durationListener = { d -> timelineEditor.fitTo(d) }
+        col.addView(Ui.label(this, "La durée de tournage suit toute seule le total des moments (et inversement, la barre de durée met les moments à l'échelle).", 13f))
 
-        val boomerang = Switch(this).apply { text = "Boomerang : la fin de la vidéo se rembobine (2,5 s)"; isChecked = ev.boomerang }
+        val boomerang = Switch(this).apply { text = "Boomerang : la fin de la vidéo se rembobine (+2,5 s)"; isChecked = ev.boomerang }
         col.addView(boomerang)
+        // Durée de tournage = total des moments (arrondi à la seconde au-dessus, 5 à 30 s)
+        timelineEditor.boomerang = { boomerang.isChecked }
+        timelineEditor.onTotalChanged = { total ->
+            val d = Math.ceil(total.toDouble()).toInt().coerceIn(5, 30)
+            if (dur.progress != d - 5) dur.progress = d - 5
+        }
+        boomerang.setOnCheckedChangeListener { _, _ -> timelineEditor.refresh() }
+        timelineEditor.refresh()
         val guestChoice = Switch(this).apply { text = "L'invité choisit son effet avant de tourner"; isChecked = ev.guestChoice }
         col.addView(guestChoice)
 

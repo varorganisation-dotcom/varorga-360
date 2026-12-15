@@ -13,7 +13,7 @@ data class EventConfig(
     var id: String = Ids.newId(8),
     var name: String = "Nouvel événement",
     var date: String = SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date()),
-    var durationSec: Int = 10,          // durée de tournage (5 à 15 s)
+    var durationSec: Int = 10,          // durée de tournage (5 à 30 s) = total des moments du minutage
     var countdownSec: Int = 3,
     var profile: String = SpeedProfiles.CLASSIQUE,
     var fps: Int = 120,                 // 240, 120, 60 ou 30 (repli automatique si non supporté)

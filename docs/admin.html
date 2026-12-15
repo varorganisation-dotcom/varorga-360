@@ -538,7 +538,8 @@ function borne() {
       <label class="champ">Nom<input type="text" id="f-name" value="${esc(e.name)}"></label>
       <label class="champ">Date<input type="date" id="f-date" value="${esc(e.date || "")}"></label></div></div>
     <div class="panneau"><h2>Tournage</h2><div class="champs">
-      <label class="champ">Durée de tournage : <b id="f-dur-v">${e.durationSec || 10} s</b><input type="range" id="f-dur" min="5" max="15" value="${e.durationSec || 10}"></label>
+      <label class="champ">Durée de tournage : <b id="f-dur-v">${e.durationSec || 10} s</b><input type="range" id="f-dur" min="5" max="30" value="${e.durationSec || 10}"></label>
+      <span class="note">Les moments des effets de vitesse sont mis à l'échelle de cette durée.</span>
       <label class="champ">Compte à rebours (secondes)<input type="number" id="f-cd" min="0" max="10" value="${e.countdownSec ?? 3}"></label>
       <label class="champ">Cadence demandée (images par seconde)<select id="f-fps">${[240, 120, 60, 30].map(f => `<option ${f == (e.fps || 120) ? "selected" : ""}>${f}</option>`).join("")}</select></label></div>
       <label class="case"><input type="checkbox" id="f-front" ${e.frontCamera !== false ? "checked" : ""}> Caméra avant (selfie)</label>
@@ -546,8 +547,13 @@ function borne() {
     <div class="panneau"><h2>Invités</h2>
       <label class="case"><input type="checkbox" id="f-choix" ${e.guestChoice ? "checked" : ""}> L'invité choisit son effet avant de tourner (soirée, ralenti, dynamique, boomerang)</label>
       <label class="case"><input type="checkbox" id="f-attract" ${e.attract !== false ? "checked" : ""}> Écran d'attente animé après 30 s sans activité (vidéos de la soirée en boucle)</label></div>`,
-    () => Object.assign(courant, { name: v("name").value.trim() || "Événement", date: v("date").value, durationSec: +v("dur").value,
-      countdownSec: +v("cd").value, fps: +v("fps").value, frontCamera: v("front").checked, camV2: true, guestChoice: v("choix").checked, attract: v("attract").checked }));
+    () => {
+      // Nouvelle durée : les moments du minutage sont mis à l'échelle
+      const d = +v("dur").value, bl = blocs(courant), tot = bl.reduce((s, b) => s + b[1], 0);
+      if (tot > 0 && Math.abs(tot - d) >= .5) courant.timeline = bl.map(([t, s]) => `${t}:${Math.max(.5, Math.round(s * d / tot * 2) / 2).toFixed(1)}`).join(",");
+      return Object.assign(courant, { name: v("name").value.trim() || "Événement", date: v("date").value, durationSec: +v("dur").value,
+      countdownSec: +v("cd").value, fps: +v("fps").value, frontCamera: v("front").checked, camV2: true, guestChoice: v("choix").checked, attract: v("attract").checked });
+    });
   v("dur").oninput = () => v("dur-v").textContent = v("dur").value + " s";
 }
 
@@ -555,22 +561,28 @@ function pageVitesse() {
   let bl = blocs(courant);
   pageReglages("Effets de vitesse", `
     <div class="panneau"><h2>Minutage</h2>
-      <p class="note">Découpe le tournage (${courant.durationSec || 10} s) en moments, dans l'ordre que tu veux.</p>
+      <p class="note">Découpe le tournage en moments, dans l'ordre que tu veux. La durée de tournage suit toute seule le total des moments.</p>
       <div class="barre" id="modeles"></div>
       <div class="timeline" id="tl"></div><div class="note" id="tl-resume"></div>
       <div id="tl-blocs"></div><button id="tl-ajout">+ Ajouter un moment</button></div>
     <div class="panneau"><h2>Boomerang</h2>
       <label class="case"><input type="checkbox" id="f-boom" ${courant.boomerang ? "checked" : ""}> La fin de la vidéo se rembobine (2,5 s)</label></div>`,
-    () => { courant.timeline = bl.map(([t, s]) => `${t}:${(+s).toFixed(1)}`).join(","); courant.boomerang = v("boom").checked; });
+    () => {
+      courant.timeline = bl.map(([t, s]) => `${t}:${(+s).toFixed(1)}`).join(",");
+      courant.durationSec = Math.min(30, Math.max(5, Math.ceil(bl.reduce((s, b) => s + b[1], 0))));
+      courant.boomerang = v("boom").checked;
+    });
   const fps = courant.fps || 120;
   function dessiner() {
     const total = bl.reduce((s, b) => s + b[1], 0) || 1;
     $("#tl").innerHTML = bl.map(([t, s]) => `<div style="flex:${s};background:${TYPES[t][1]}">${TYPES[t][0]}</div>`).join("");
     const sortie = bl.reduce((s, [t, d]) => s + d / vitesse(t, fps), 0);
-    $("#tl-resume").textContent = `Tournage découpé : ${total} s → vidéo d'environ ${sortie.toFixed(1)} s (à ${fps} i/s, hors images de début et de fin).`;
+    const boom = v("boom") && v("boom").checked;
+    $("#tl-resume").textContent = `Tournage : ${total} s → vidéo d'environ ${sortie.toFixed(1)} s` +
+      (boom ? ` + 2,5 s de boomerang = ${(sortie + 2.5).toFixed(1)} s` : "") + ` (à ${fps} i/s, hors écrans de début et de fin).`;
     $("#tl-blocs").innerHTML = bl.map(([t, s], i) => `<div class="moment"><span class="pt" style="background:${TYPES[t][1]}"></span>
       <select data-i="${i}" class="b-type">${Object.entries(TYPES).map(([k, [n]]) => `<option value="${k}" ${k === t ? "selected" : ""}>${n}</option>`).join("")}</select>
-      <input type="number" class="b-sec" data-i="${i}" value="${s}" min="0.5" max="15" step="0.5" style="width:80px"> s
+      <input type="number" class="b-sec" data-i="${i}" value="${s}" min="0.5" max="30" step="0.5" style="width:80px"> s
       <button class="b-sup" data-i="${i}">✕</button></div>`).join("");
     document.querySelectorAll(".b-type").forEach(e => e.onchange = () => { bl[e.dataset.i][0] = e.value; dessiner(); });
     document.querySelectorAll(".b-sec").forEach(e => e.onchange = () => { bl[e.dataset.i][1] = Math.max(.5, +e.value || .5); dessiner(); });
@@ -579,6 +591,7 @@ function pageVitesse() {
   $("#modeles").innerHTML = `<span class="note">Modèles :</span>` + Object.entries(MODELES).map(([k, [n]]) => `<button data-m="${k}">${n}</button>`).join("");
   document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { courant.profile = b.dataset.m; bl = modele(b.dataset.m, courant.durationSec || 10); dessiner(); });
   $("#tl-ajout").onclick = () => { bl.push(["N", 2]); dessiner(); };
+  v("boom").onchange = dessiner;
   dessiner();
 }
 

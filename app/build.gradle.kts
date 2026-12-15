@@ -47,6 +47,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // L'éditeur d'écrans est la même page que sur le PC (docs/editeur) : rangée dans l'appli pour marcher sans réseau
+    sourceSets.getByName("main").assets.srcDir("../docs/editeur")
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -66,4 +69,8 @@ dependencies {
 
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("com.google.zxing:core:3.5.3")
+
+    // Éditeur d'écrans : page web locale + détourage automatique (Google Play services)
+    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 }

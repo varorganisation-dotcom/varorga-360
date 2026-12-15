@@ -112,12 +112,14 @@ class TimelineEditor(private val ctx: Context, initial: List<Timeline.Block>, pr
 class FilterGallery(private val ctx: Context, initial: String) {
     var selected = initial
     val view = HorizontalScrollView(ctx)
+    /** Image d'exemple (dernière vidéo tournée, sinon dessin), partagée avec la galerie d'effets. */
+    val sample: Bitmap by lazy { sampleBitmap() }
     private val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
     private val cells = mutableMapOf<String, LinearLayout>()
 
     init {
         view.addView(row)
-        val sample = sampleBitmap()
+        val sample = this.sample
         Filters.all.forEach { f ->
             val cell = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
@@ -164,5 +166,55 @@ class FilterGallery(private val ctx: Context, initial: String) {
         p.color = 0xFFD0453B.toInt(); c.drawRect(70f, 280f, 200f, 480f, p)
         p.color = 0xFF8CCB3E.toInt(); c.drawCircle(50f, 420f, 30f, p)
         return b
+    }
+}
+
+/** Galerie des effets animés : grand aperçu animé + liste des effets. */
+class EffectGallery(private val ctx: Context, initial: String, private val sample: Bitmap) {
+    var selected = initial
+    val view = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private val preview = object : View(ctx) {
+        private val t0 = System.nanoTime()
+        private val dst = RectF()
+        override fun onDraw(c: Canvas) {
+            dst.set(0f, 0f, width.toFloat(), height.toFloat())
+            c.drawBitmap(sample, null, dst, null)
+            Particles.find(selected)?.let { e ->
+                c.save(); c.scale(width / 1080f, height / 1920f)
+                Particles.draw(c, e, (System.nanoTime() - t0) / 1e9f)
+                c.restore()
+                postInvalidateOnAnimation()
+            }
+        }
+    }
+    private val chips = mutableMapOf<String, TextView>()
+
+    init {
+        view.addView(preview, LinearLayout.LayoutParams(Ui.dp(ctx, 150), Ui.dp(ctx, 266)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        val scroll = HorizontalScrollView(ctx)
+        val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        Particles.LISTE.forEach { e ->
+            val chip = TextView(ctx).apply {
+                text = e.nom; textSize = 14f
+                val p = Ui.dp(ctx, 10); setPadding(p, p / 2, p, p / 2)
+                setOnClickListener { selected = e.id; highlight(); preview.invalidate() }
+            }
+            chips[e.id] = chip
+            grid.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(Ui.dp(ctx, 3), Ui.dp(ctx, 6), Ui.dp(ctx, 3), Ui.dp(ctx, 6)) })
+        }
+        scroll.addView(grid)
+        view.addView(scroll)
+        highlight()
+    }
+
+    private fun highlight() {
+        chips.forEach { (id, c) ->
+            val on = id == selected
+            c.setTextColor(if (on) Color.WHITE else Ui.BLEU)
+            c.background = GradientDrawable().apply {
+                cornerRadius = Ui.dp(ctx, 16).toFloat()
+                if (on) setColor(Ui.BLEU) else setStroke(Ui.dp(ctx, 1), Ui.BLEU)
+            }
+        }
     }
 }

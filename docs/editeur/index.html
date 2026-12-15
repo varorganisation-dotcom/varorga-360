@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Éditeur d'écrans · VarOrga 360</title>
+<meta name="robots" content="noindex">
+<style>
+  @font-face { font-family: "Montserrat"; src: url(polices/montserrat.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Poppins"; src: url(polices/poppins.woff2) format("woff2"); }
+  @font-face { font-family: "Playfair Display"; src: url(polices/playfair-display.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Cinzel"; src: url(polices/cinzel.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Great Vibes"; src: url(polices/great-vibes.woff2) format("woff2"); }
+  @font-face { font-family: "Alex Brush"; src: url(polices/alex-brush.woff2) format("woff2"); }
+  @font-face { font-family: "Dancing Script"; src: url(polices/dancing-script.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Satisfy"; src: url(polices/satisfy.woff2) format("woff2"); }
+  @font-face { font-family: "Pacifico"; src: url(polices/pacifico.woff2) format("woff2"); }
+  @font-face { font-family: "Lobster"; src: url(polices/lobster.woff2) format("woff2"); }
+  @font-face { font-family: "Bebas Neue"; src: url(polices/bebas-neue.woff2) format("woff2"); }
+  @font-face { font-family: "Abril Fatface"; src: url(polices/abril-fatface.woff2) format("woff2"); }
+  @font-face { font-family: "Amatic SC"; src: url(polices/amatic-sc.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Caveat"; src: url(polices/caveat.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Permanent Marker"; src: url(polices/permanent-marker.woff2) format("woff2"); }
+  @font-face { font-family: "Righteous"; src: url(polices/righteous.woff2) format("woff2"); }
+  :root { --bleu: #2E7BBF; --nuit: #17405F; --turquoise: #2C9C9E; --fond: #EEF3F6; --ligne: #D6E1E7; --gris: #6E7F88; --rouge: #C8473D;
+    --degrade: linear-gradient(90deg, #F2D43A, #8CCB3E, #2C9C9E, #2E7BBF); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--fond); color: #24323A; font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--nuit); color: #fff; flex-wrap: wrap; }
+  header b { font-size: 16px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button, select, input, textarea { font: inherit; }
+  button { cursor: pointer; border: 1px solid var(--ligne); background: #fff; color: var(--bleu); border-radius: 8px; padding: 7px 11px; }
+  button:disabled { opacity: .4; cursor: default; }
+  header button { background: rgba(255,255,255,.14); color: #fff; border: 0; }
+  header .primaire, .primaire { background: var(--degrade); color: #fff; border: 0; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .danger { color: var(--rouge); }
+  .corps { flex: 1; display: grid; grid-template-columns: 92px 1fr 330px; min-height: 0; }
+  .outils { display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: #fff; border-right: 1px solid var(--ligne); overflow-y: auto; }
+  .outils button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; font-size: 12px; color: #24323A; border-color: transparent; }
+  .outils button span { font-size: 22px; line-height: 1; }
+  .outils button:hover { background: var(--fond); }
+  .scene { display: flex; align-items: center; justify-content: center; padding: 14px; min-height: 0; min-width: 0; position: relative; }
+  #toile { height: 100%; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 6px; box-shadow: 0 6px 30px rgba(23,64,95,.25); touch-action: none; cursor: default;
+    background: repeating-conic-gradient(#d9dee2 0 25%, #fff 0 50%) 50% / 24px 24px; }
+  .panneau { background: #fff; border-left: 1px solid var(--ligne); overflow-y: auto; padding: 12px; }
+  .panneau h3 { margin: 4px 0 8px; font-size: 13px; letter-spacing: .05em; color: var(--gris); text-transform: uppercase; }
+  .calques { border: 1px solid var(--ligne); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+  .calque { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ligne); cursor: pointer; }
+  .calque:last-child { border-bottom: 0; }
+  .calque.choisi { background: #E8F2F9; }
+  .calque .nom { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .calque button { padding: 2px 7px; border: 0; background: none; color: var(--gris); }
+  .champ { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; color: var(--gris); font-size: 12px; }
+  .champ input[type=range] { width: 100%; }
+  .ligne2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  textarea { width: 100%; min-height: 64px; border: 1px solid var(--ligne); border-radius: 8px; padding: 8px; color: #24323A; font-size: 15px; }
+  select { width: 100%; padding: 7px; border: 1px solid var(--ligne); border-radius: 8px; }
+  input[type=color] { width: 44px; height: 32px; border: 1px solid var(--ligne); border-radius: 6px; padding: 2px; background: #fff; }
+  .groupe { border-top: 1px solid var(--ligne); padding-top: 10px; margin-top: 10px; }
+  .note { color: var(--gris); font-size: 12px; }
+  .boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  /* Fenêtres (modèles, emojis, fond) */
+  .fond-fenetre { position: fixed; inset: 0; background: rgba(15,30,42,.55); display: none; align-items: center; justify-content: center; z-index: 9; padding: 12px; }
+  .fond-fenetre.ouvert { display: flex; }
+  .fenetre { background: #fff; border-radius: 14px; padding: 16px; width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
+  .fenetre h2 { margin: 0 0 10px; font-size: 18px; color: var(--nuit); }
+  .modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+  .modele { cursor: pointer; text-align: center; font-size: 13px; }
+  .modele canvas { width: 100%; aspect-ratio: 9/16; border-radius: 8px; border: 2px solid transparent; background: repeating-conic-gradient(#d9dee2 0 25%, #fff 0 50%) 50% / 16px 16px; }
+  .modele:hover canvas { border-color: var(--bleu); }
+  .emojis { font-size: 30px; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .emojis span { cursor: pointer; padding: 4px; border-radius: 8px; }
+  .emojis span:hover { background: var(--fond); }
+  .attente { position: fixed; inset: 0; background: rgba(255,255,255,.7); display: none; align-items: center; justify-content: center; z-index: 20; font-size: 16px; color: var(--nuit); flex-direction: column; gap: 12px; }
+  .attente.ouvert { display: flex; }
+  .roue { width: 34px; height: 34px; border: 3px solid var(--ligne); border-top-color: var(--turquoise); border-radius: 50%; animation: tourne 1s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--nuit); color: #fff; padding: 9px 16px; border-radius: 10px; display: none; z-index: 30; }
+  @media (max-width: 900px) {
+    .corps { grid-template-columns: 1fr; grid-template-rows: 52vh auto 1fr; }
+    .outils { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ligne); padding: 4px 6px; overflow-x: auto; }
+    .outils button { min-width: 66px; padding: 5px 4px; }
+    .scene { padding: 8px; }
+    .panneau { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <b id="titre">Éditeur d'écrans</b>
+  <button id="annuler" title="Annuler">↶</button>
+  <button id="retablir" title="Rétablir">↷</button>
+  <button id="fermer">Fermer</button>
+  <button id="enregistrer" class="primaire">Enregistrer</button>
+</header>
+<div class="corps">
+  <div class="outils">
+    <button id="o-modeles"><span>🎨</span>Modèles</button>
+    <button id="o-texte"><span>T</span>Texte</button>
+    <button id="o-photo"><span>🖼️</span>Photo</button>
+    <button id="o-emoji"><span>😀</span>Emojis</button>
+    <button id="o-fond"><span>▨</span>Fond</button>
+    <button id="o-vider"><span>🗑️</span>Tout effacer</button>
+  </div>
+  <div class="scene"><canvas id="toile" width="1080" height="1920"></canvas></div>
+  <div class="panneau">
+    <h3>Calques <span class="note">(le premier est devant)</span></h3>
+    <div class="calques" id="calques"></div>
+    <div id="proprietes"><p class="note">Touche un élément sur l'écran ou dans la liste pour le modifier. Glisse pour le déplacer, la poignée carrée agrandit, la ronde fait tourner (à deux doigts sur téléphone).</p></div>
+  </div>
+</div>
+
+<div class="fond-fenetre" id="f-modeles"><div class="fenetre">
+  <h2>Modèles par type de fête</h2>
+  <p class="note">Le modèle remplace l'écran actuel. Tout reste modifiable ensuite.</p>
+  <div class="modeles" id="modeles"></div>
+  <p><button onclick="fermerFenetre('f-modeles')">Fermer</button></p>
+</div></div>
+<div class="fond-fenetre" id="f-emoji"><div class="fenetre">
+  <h2>Emojis et autocollants</h2>
+  <div id="emojis"></div>
+  <p><button onclick="fermerFenetre('f-emoji')">Fermer</button></p>
+</div></div>
+<div class="fond-fenetre" id="f-fond"><div class="fenetre" style="max-width:420px">
+  <h2>Fond de l'écran</h2>
+  <label class="champ">Type<select id="fond-type">
+    <option value="degrade">Dégradé</option><option value="couleur">Couleur unie</option><option value="transparent">Transparent (cadre posé sur la vidéo)</option></select></label>
+  <div class="ligne2"><label class="champ">Couleur 1<input type="color" id="fond-c1"></label><label class="champ" id="fond-c2-l">Couleur 2<input type="color" id="fond-c2"></label></div>
+  <label class="champ" id="fond-angle-l">Direction du dégradé<input type="range" id="fond-angle" min="0" max="360"></label>
+  <p class="note">Pour une photo en fond : bouton « Photo », puis « Remplir l'écran ».</p>
+  <p><button class="primaire" onclick="fermerFenetre('f-fond')">OK</button></p>
+</div></div>
+<div class="attente" id="attente"><div class="roue"></div><div id="attente-txt">Patiente…</div></div>
+<div id="toast"></div>
+<input type="file" id="fichier" accept="image/*" style="display:none">
+
+<script>
+"use strict";
+const P = new URLSearchParams(location.search);
+const CHAMP = P.get("champ") || "intro";
+const NOM = P.get("nom") || "Notre événement";
+const DATE = P.get("date") || "";
+const PONT = window.VarOrga || null;   // appli Android
+const W = 1080, H = 1920;
+const EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+const POLICES = ["Montserrat", "Poppins", "Playfair Display", "Cinzel", "Great Vibes", "Alex Brush", "Dancing Script", "Satisfy",
+  "Pacifico", "Lobster", "Bebas Neue", "Abril Fatface", "Amatic SC", "Caveat", "Permanent Marker", "Righteous"];
+const GRAS = { "Montserrat": 700, "Playfair Display": 700, "Cinzel": 700, "Dancing Script": 700, "Amatic SC": 700, "Caveat": 700 };
+const TITRES = { intro: "Écran de début", overlay: "Cadre posé sur la vidéo", outro: "Écran de fin" };
+const $ = (s) => document.querySelector(s);
+const toile = $("#toile"), g = toile.getContext("2d");
+
+let projet = vide();
+let choisi = null;
+let histoire = [], position = -1;
+const images = new Map();      // src -> Image chargée
+const autocollants = new Map(); // src -> canvas avec contour blanc
+
+function vide() {
+  return { version: 1, fond: CHAMP === "overlay" ? { type: "transparent", c1: "#17405F", c2: "#2C9C9E", angle: 160 } : { type: "degrade", c1: "#17405F", c2: "#2C9C9E", angle: 160 }, calques: [] };
+}
+function nouvelId() { return Math.random().toString(36).slice(2, 9); }
+function dateFr(iso) { if (!iso) return ""; const d = new Date(iso + "T12:00"); return isNaN(d) ? iso : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
+function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 3000); }
+function attente(txt) { $("#attente-txt").textContent = txt || ""; $("#attente").classList.toggle("ouvert", !!txt); }
+function fermerFenetre(id) { $("#" + id).classList.remove("ouvert"); }
+document.querySelectorAll(".fond-fenetre").forEach(f => f.addEventListener("click", e => { if (e.target === f) f.classList.remove("ouvert"); }));
+
+// ---------------- Historique (annuler / rétablir) ----------------
+function memoriser() {
+  histoire = histoire.slice(0, position + 1);
+  histoire.push(JSON.stringify(projet));
+  if (histoire.length > 40) histoire.shift();
+  position = histoire.length - 1;
+  boutonsHistoire();
+}
+function revenir(pas) {
+  const p = position + pas;
+  if (p < 0 || p >= histoire.length) return;
+  position = p; projet = JSON.parse(histoire[p]);
+  if (!projet.calques.find(c => c.id === choisi)) choisi = null;
+  chargerImages().then(() => { dessiner(); listeCalques(); proprietes(); });
+  boutonsHistoire();
+}
+function boutonsHistoire() { $("#annuler").disabled = position <= 0; $("#retablir").disabled = position >= histoire.length - 1; }
+$("#annuler").onclick = () => revenir(-1);
+$("#retablir").onclick = () => revenir(1);
+document.addEventListener("keydown", e => {
+  if (e.target.matches("textarea,input")) return;
+  if (e.ctrlKey && e.key === "z") revenir(-1);
+  if (e.ctrlKey && e.key === "y") revenir(1);
+  if ((e.key === "Delete" || e.key === "Backspace") && choisi) supprimer(choisi);
+});
+
+// ---------------- Images ----------------
+function charger(src) {
+  if (images.has(src)) return Promise.resolve(images.get(src));
+  return new Promise(ok => { const im = new Image(); im.onload = () => { images.set(src, im); ok(im); }; im.onerror = () => ok(null); im.src = src; });
+}
+function chargerImages() { return Promise.all(projet.calques.filter(c => c.type === "image").map(c => charger(c.src))); }
+
+/** Version « autocollant » : silhouette blanche autour de l'image détourée. */
+function autocollant(src) {
+  if (autocollants.has(src)) return autocollants.get(src);
+  const im = images.get(src); if (!im) return null;
+  const b = Math.round(Math.max(im.width, im.height) * 0.025) + 4;
+  const c = document.createElement("canvas"); c.width = im.width + b * 2; c.height = im.height + b * 2;
+  const x = c.getContext("2d");
+  const sil = document.createElement("canvas"); sil.width = im.width; sil.height = im.height;
+  const s = sil.getContext("2d"); s.drawImage(im, 0, 0); s.globalCompositeOperation = "source-in"; s.fillStyle = "#fff"; s.fillRect(0, 0, im.width, im.height);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; x.drawImage(sil, b + Math.cos(a) * b, b + Math.sin(a) * b); }
+  x.drawImage(im, b, b);
+  autocollants.set(src, c);
+  return c;
+}
+
+// ---------------- Dessin ----------------
+function police(c) { return c.police === "emoji" ? EMOJI : `"${c.police}"`; }
+function mesure(c) {
+  if (c.type === "image") { const im = images.get(c.src); const r = im ? im.height / im.width : 1; return { w: c.l, h: c.l * r }; }
+  g.font = `${GRAS[c.police] || 400} ${c.taille}px ${police(c)}`;
+  const lignes = String(c.texte || " ").split("\n");
+  return { w: Math.max(...lignes.map(l => g.measureText(l).width), 10) + (c.contourL || 0) * 2, h: lignes.length * c.taille * 1.2 };
+}
+
+function dessinerFond(x, f) {
+  x.clearRect(0, 0, W, H);
+  if (f.type === "couleur") { x.fillStyle = f.c1; x.fillRect(0, 0, W, H); }
+  if (f.type === "degrade") {
+    const a = (f.angle || 0) * Math.PI / 180, cx = W / 2, cy = H / 2, r = Math.hypot(W, H) / 2;
+    const gr = x.createLinearGradient(cx - Math.sin(a) * r, cy + Math.cos(a) * r, cx + Math.sin(a) * r, cy - Math.cos(a) * r);
+    gr.addColorStop(0, f.c1); gr.addColorStop(1, f.c2); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  }
+}
+
+function dessinerCalque(x, c) {
+  if (c.visible === false) return;
+  x.save();
+  x.translate(c.x, c.y); x.rotate((c.rot || 0) * Math.PI / 180); x.globalAlpha = c.opacite ?? 1;
+  if (c.ombre) { x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = 24; x.shadowOffsetY = 8; }
+  if (c.type === "image") {
+    const src = c.autocollant ? autocollant(c.src) : images.get(c.src);
+    if (src) {
+      const m = mesure(c);
+      if (c.autocollant) { const k = m.w / images.get(c.src).width; x.drawImage(src, -src.width * k / 2, -src.height * k / 2, src.width * k, src.height * k); }
+      else x.drawImage(src, -m.w / 2, -m.h / 2, m.w, m.h);
+    }
+  } else {
+    x.font = `${GRAS[c.police] || 400} ${c.taille}px ${police(c)}`;
+    x.textBaseline = "middle"; x.textAlign = c.align || "center";
+    const lignes = String(c.texte || "").split("\n"), lh = c.taille * 1.2, m = mesure(c);
+    const ox = c.align === "left" ? -m.w / 2 + (c.contourL || 0) : c.align === "right" ? m.w / 2 - (c.contourL || 0) : 0;
+    lignes.forEach((l, i) => {
+      const y = -m.h / 2 + lh * (i + 0.5);
+      if (c.contourL > 0) { x.lineJoin = "round"; x.lineWidth = c.contourL * 2; x.strokeStyle = c.contour || "#000"; x.strokeText(l, ox, y); x.shadowColor = "transparent"; }
+      x.fillStyle = c.couleur || "#fff"; x.fillText(l, ox, y);
+    });
+  }
+  x.restore();
+}
+
+function rendu(x, avecSelection) {
+  dessinerFond(x, projet.fond);
+  projet.calques.forEach(c => dessinerCalque(x, c));
+  if (!avecSelection) return;
+  const c = projet.calques.find(k => k.id === choisi);
+  if (!c || c.visible === false) return;
+  const m = mesure(c), z = W / toile.getBoundingClientRect().width;
+  x.save(); x.translate(c.x, c.y); x.rotate((c.rot || 0) * Math.PI / 180);
+  x.strokeStyle = "#2E7BBF"; x.lineWidth = 3 * z; x.setLineDash([12 * z, 8 * z]);
+  x.strokeRect(-m.w / 2 - 6, -m.h / 2 - 6, m.w + 12, m.h + 12); x.setLineDash([]);
+  x.fillStyle = "#fff"; x.lineWidth = 3 * z;
+  const t = 14 * z;
+  x.beginPath(); x.rect(m.w / 2 + 6 - t, m.h / 2 + 6 - t, t * 2, t * 2); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(0, -m.h / 2 - 6); x.lineTo(0, -m.h / 2 - 6 - 40 * z); x.stroke();
+  x.beginPath(); x.arc(0, -m.h / 2 - 6 - 40 * z, t, 0, 7); x.fill(); x.stroke();
+  x.restore();
+}
+let demande = false;
+function dessiner() { if (demande) return; demande = true; requestAnimationFrame(() => { demande = false; rendu(g, true); }); }
+
+// ---------------- Manipulation à la souris et au doigt ----------------
+function point(e) { const r = toile.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+function local(c, p) { const a = -(c.rot || 0) * Math.PI / 180, dx = p.x - c.x, dy = p.y - c.y; return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a) }; }
+function toucheCalque(p) {
+  for (let i = projet.calques.length - 1; i >= 0; i--) {
+    const c = projet.calques[i]; if (c.visible === false || c.verrou) continue;
+    const m = mesure(c), l = local(c, p);
+    if (Math.abs(l.x) <= m.w / 2 + 10 && Math.abs(l.y) <= m.h / 2 + 10) return c;
+  }
+  return null;
+}
+function taille(c) { return c.type === "image" ? c.l : c.taille; }
+function fixerTaille(c, v) { if (c.type === "image") c.l = Math.max(40, Math.min(4000, v)); else c.taille = Math.max(12, Math.min(900, v)); }
+
+const doigts = new Map();
+let geste = null, modifie = false;
+toile.addEventListener("pointerdown", e => {
+  toile.setPointerCapture(e.pointerId);
+  doigts.set(e.pointerId, point(e));
+  const c = projet.calques.find(k => k.id === choisi);
+  if (doigts.size === 2 && c) {
+    const [a, b] = [...doigts.values()];
+    geste = { type: "pince", c, d0: Math.hypot(b.x - a.x, b.y - a.y), a0: Math.atan2(b.y - a.y, b.x - a.x), t0: taille(c), r0: c.rot || 0 };
+    return;
+  }
+  const p = point(e), z = W / toile.getBoundingClientRect().width;
+  if (c && c.visible !== false) {
+    const m = mesure(c), l = local(c, p), t = 26 * z;
+    if (Math.abs(l.x - (m.w / 2 + 6)) < t && Math.abs(l.y - (m.h / 2 + 6)) < t) {
+      geste = { type: "taille", c, d0: Math.hypot(p.x - c.x, p.y - c.y), t0: taille(c) }; return;
+    }
+    if (Math.abs(l.x) < t && Math.abs(l.y - (-m.h / 2 - 6 - 40 * z)) < t) { geste = { type: "rotation", c }; return; }
+  }
+  const t = toucheCalque(p);
+  if (t) { choisir(t.id); geste = { type: "deplace", c: t, dx: p.x - t.x, dy: p.y - t.y }; }
+  else { choisir(null); geste = null; }
+});
+toile.addEventListener("pointermove", e => {
+  if (!doigts.has(e.pointerId)) return;
+  doigts.set(e.pointerId, point(e));
+  if (!geste) return;
+  const p = point(e), c = geste.c;
+  if (geste.type === "deplace") {
+    c.x = p.x - geste.dx; c.y = p.y - geste.dy;
+    // Aimant au centre
+    if (Math.abs(c.x - W / 2) < 14) c.x = W / 2;
+    if (Math.abs(c.y - H / 2) < 14) c.y = H / 2;
+  }
+  if (geste.type === "taille") fixerTaille(c, geste.t0 * Math.hypot(p.x - c.x, p.y - c.y) / geste.d0);
+  if (geste.type === "rotation") { let r = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI + 90; r = ((r + 540) % 360) - 180; c.rot = Math.abs(r) < 4 ? 0 : Math.round(r); }
+  if (geste.type === "pince" && doigts.size >= 2) {
+    const [a, b] = [...doigts.values()];
+    fixerTaille(c, geste.t0 * Math.hypot(b.x - a.x, b.y - a.y) / geste.d0);
+    c.rot = Math.round(geste.r0 + (Math.atan2(b.y - a.y, b.x - a.x) - geste.a0) * 180 / Math.PI);
+  }
+  modifie = true; dessiner(); majProprietes();
+});
+function lacher(e) {
+  doigts.delete(e.pointerId);
+  if (doigts.size === 0) { if (modifie) memoriser(); modifie = false; geste = null; }
+}
+toile.addEventListener("pointerup", lacher);
+toile.addEventListener("pointercancel", lacher);
+toile.addEventListener("wheel", e => {
+  const c = projet.calques.find(k => k.id === choisi); if (!c) return;
+  e.preventDefault(); fixerTaille(c, taille(c) * (e.deltaY < 0 ? 1.06 : 0.94)); dessiner(); majProprietes();
+  clearTimeout(lacher.t); lacher.t = setTimeout(memoriser, 400);
+}, { passive: false });
+window.addEventListener("resize", dessiner);
+
+// ---------------- Calques ----------------
+function choisir(id) { choisi = id; dessiner(); listeCalques(); proprietes(); }
+function ajouter(c) { c.id = nouvelId(); projet.calques.push(c); memoriser(); choisir(c.id); }
+function supprimer(id) { projet.calques = projet.calques.filter(c => c.id !== id); memoriser(); choisir(null); }
+function deplacer(id, sens) {
+  const i = projet.calques.findIndex(c => c.id === id), j = i + sens;
+  if (j < 0 || j >= projet.calques.length) return;
+  [projet.calques[i], projet.calques[j]] = [projet.calques[j], projet.calques[i]];
+  memoriser(); dessiner(); listeCalques();
+}
+function nomCalque(c) { return c.nom || (c.type === "image" ? "Image" : String(c.texte || "Texte").split("\n")[0].slice(0, 28)); }
+function listeCalques() {
+  const l = [...projet.calques].reverse();
+  $("#calques").innerHTML = l.map(c => `<div class="calque ${c.id === choisi ? "choisi" : ""}" data-id="${c.id}">
+      <button data-a="voir" title="Afficher / masquer">${c.visible === false ? "🚫" : "👁"}</button>
+      <span class="nom">${c.type === "image" ? "🖼️" : c.police === "emoji" ? "😀" : "T"} ${nomCalque(c).replace(/[<&]/g, "")}</span>
+      <button data-a="haut" title="Devant">▲</button><button data-a="bas" title="Derrière">▼</button></div>`).join("")
+    || `<div class="calque note">Écran vide : ajoute un texte, une photo ou choisis un modèle.</div>`;
+  document.querySelectorAll(".calque[data-id]").forEach(d => d.onclick = (e) => {
+    const id = d.dataset.id, a = e.target.dataset.a, c = projet.calques.find(k => k.id === id);
+    if (a === "voir") { c.visible = c.visible === false; memoriser(); dessiner(); listeCalques(); return; }
+    if (a === "haut") return deplacer(id, 1);
+    if (a === "bas") return deplacer(id, -1);
+    choisir(id);
+  });
+}
+
+// ---------------- Propriétés du calque choisi ----------------
+function curseur(id, txt, min, max, val, pas) { return `<label class="champ">${txt} <input type="range" id="${id}" min="${min}" max="${max}" step="${pas || 1}" value="${val}"></label>`; }
+function proprietes() {
+  const z = $("#proprietes"), c = projet.calques.find(k => k.id === choisi);
+  if (!c) { z.innerHTML = `<p class="note">Touche un élément sur l'écran ou dans la liste pour le modifier. Glisse pour le déplacer, la poignée carrée agrandit, la ronde fait tourner (à deux doigts sur téléphone).</p>`; return; }
+  let h = "";
+  if (c.type === "texte") {
+    h += c.police === "emoji" ? `<label class="champ">Emoji<textarea id="p-texte" style="font-size:28px;min-height:50px">${c.texte}</textarea></label>`
+      : `<label class="champ">Texte (Entrée = nouvelle ligne)<textarea id="p-texte">${c.texte.replace(/</g, "&lt;")}</textarea></label>
+      <p class="note">Raccourcis : <a href="#" data-ins="{nom}">nom de l'événement</a> · <a href="#" data-ins="{date}">date</a></p>
+      <label class="champ">Police<select id="p-police">${POLICES.map(f => `<option style="font-family:'${f}';font-size:18px" ${f === c.police ? "selected" : ""}>${f}</option>`).join("")}</select></label>`;
+    h += curseur("p-taille", "Taille", 12, 900, c.taille);
+    if (c.police !== "emoji") {
+      h += `<div class="ligne2"><label class="champ">Couleur<input type="color" id="p-couleur" value="${c.couleur}"></label>
+        <label class="champ">Contour<input type="color" id="p-contour" value="${c.contour || "#000000"}"></label>
+        <label class="champ" style="flex:1">Épaisseur du contour<input type="range" id="p-contourL" min="0" max="24" value="${c.contourL || 0}"></label></div>
+        <div class="ligne2">Alignement : <button data-al="left">⯇</button><button data-al="center">≡</button><button data-al="right">⯈</button></div>`;
+    }
+  } else {
+    h += `<div class="groupe" style="border:0;margin:0;padding:0"><b>Détourage</b>
+      <div class="boutons"><button id="p-detour" class="primaire">✂️ Détourer automatiquement</button><button id="p-fonduni">Enlever le fond uni (logo)</button></div>
+      ${curseur("p-tol", "Tolérance du fond uni", 5, 120, 40)}
+      ${c.src0 && c.src0 !== c.src ? `<button id="p-original">↺ Revenir à l'image d'origine</button>` : ""}
+      <p class="note">Le détourage automatique garde la ou les personnes (ou l'objet principal sur le téléphone). « Fond uni » enlève un fond blanc ou de couleur autour d'un logo.</p></div>
+      <label class="champ" style="flex-direction:row;gap:8px;align-items:center;color:#24323A"><input type="checkbox" id="p-auto" ${c.autocollant ? "checked" : ""}> Contour blanc façon autocollant</label>`;
+    h += curseur("p-taille", "Taille", 40, 3000, Math.round(c.l));
+  }
+  h += `<label class="champ" style="flex-direction:row;gap:8px;align-items:center;color:#24323A"><input type="checkbox" id="p-ombre" ${c.ombre ? "checked" : ""}> Ombre portée</label>`;
+  h += curseur("p-rot", "Rotation", -180, 180, c.rot || 0);
+  h += curseur("p-opacite", "Opacité", 0.1, 1, c.opacite ?? 1, 0.05);
+  h += `<div class="boutons">
+      <button id="p-centrer">Centrer</button>
+      ${c.type === "image" ? `<button id="p-remplir">Remplir l'écran</button>` : `<button id="p-largeur">Pleine largeur</button>`}
+      <button id="p-dupliquer">Dupliquer</button>
+      <button id="p-supprimer" class="danger">Supprimer</button></div>`;
+  z.innerHTML = h;
+
+  const champ = (id, f, evt = "input") => { const e = document.getElementById(id); if (e) e.addEventListener(evt, () => { f(e); dessiner(); listeCalques(); clearTimeout(champ.t); champ.t = setTimeout(memoriser, 500); }); };
+  champ("p-texte", e => c.texte = e.value);
+  champ("p-police", e => c.police = e.value, "change");
+  champ("p-taille", e => fixerTaille(c, +e.value));
+  champ("p-couleur", e => c.couleur = e.value);
+  champ("p-contour", e => { c.contour = e.value; if (!c.contourL) { c.contourL = 6; $("#p-contourL").value = 6; } });
+  champ("p-contourL", e => c.contourL = +e.value);
+  champ("p-rot", e => c.rot = +e.value);
+  champ("p-opacite", e => c.opacite = +e.value);
+  champ("p-ombre", e => c.ombre = e.checked, "change");
+  champ("p-auto", e => c.autocollant = e.checked, "change");
+  z.querySelectorAll("[data-al]").forEach(b => b.onclick = () => { c.align = b.dataset.al; memoriser(); dessiner(); });
+  z.querySelectorAll("[data-ins]").forEach(a => a.onclick = (e) => {
+    e.preventDefault(); const v = a.dataset.ins === "{nom}" ? NOM : dateFr(DATE);
+    const t = $("#p-texte"), p = t.selectionStart; t.value = t.value.slice(0, p) + v + t.value.slice(t.selectionEnd); c.texte = t.value; memoriser(); dessiner(); listeCalques();
+  });
+  const bouton = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+  bouton("p-centrer", () => { c.x = W / 2; c.y = H / 2; memoriser(); dessiner(); });
+  bouton("p-largeur", () => { const m = mesure(c); fixerTaille(c, c.taille * (W - 120) / m.w); c.x = W / 2; memoriser(); dessiner(); proprietes(); });
+  bouton("p-remplir", () => { const im = images.get(c.src); if (!im) return; c.l = Math.max(W, H * im.width / im.height); c.x = W / 2; c.y = H / 2; c.rot = 0; memoriser(); dessiner(); proprietes(); });
+  bouton("p-dupliquer", () => { const d = JSON.parse(JSON.stringify(c)); d.x += 40; d.y += 40; ajouter(d); });
+  bouton("p-supprimer", () => supprimer(c.id));
+  bouton("p-detour", () => detourer(c));
+  bouton("p-fonduni", () => fondUni(c, +$("#p-tol").value));
+  bouton("p-original", () => remplacerImage(c, c.src0));
+}
+function majProprietes() {
+  const c = projet.calques.find(k => k.id === choisi); if (!c) return;
+  const t = $("#p-taille"), r = $("#p-rot");
+  if (t) t.value = taille(c);
+  if (r) r.value = c.rot || 0;
+}
+
+// ---------------- Ajouts ----------------
+function texte(t, o = {}) { return Object.assign({ type: "texte", texte: t, police: "Montserrat", taille: 110, couleur: "#ffffff", contour: "#000000", contourL: 0, ombre: true, align: "center", x: W / 2, y: H / 2, rot: 0, opacite: 1 }, o); }
+function emoji(e, o = {}) { return texte(e, Object.assign({ police: "emoji", taille: 200, ombre: false }, o)); }
+$("#o-texte").onclick = () => ajouter(texte("Votre texte"));
+$("#o-photo").onclick = () => $("#fichier").click();
+$("#fichier").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  attente("Préparation de la photo…");
+  try {
+    const src = await reduire(f);
+    const im = await charger(src);
+    ajouter({ type: "image", src, src0: src, l: Math.min(860, im.width), x: W / 2, y: H / 2, rot: 0, opacite: 1, nom: f.name.replace(/\.[^.]+$/, "").slice(0, 24) });
+  } catch (err) { toast("Photo illisible"); }
+  attente();
+};
+/** Réduit une photo à 1600 px maximum (garde la transparence des PNG). */
+function reduire(fichier) {
+  return new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      ok(/png|webp|gif/.test(fichier.type) ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9));
+      URL.revokeObjectURL(im.src);
+    };
+    im.onerror = ko;
+    im.src = URL.createObjectURL(fichier);
+  });
+}
+$("#o-vider").onclick = () => { if (!projet.calques.length || confirm("Tout effacer sur cet écran ?")) { projet = vide(); memoriser(); choisir(null); } };
+
+// Emojis
+const EMOJIS = {
+  "Fête": "🎉 🎊 🥳 🎈 🎂 🎁 ✨ 🎆 🎇 ⭐ 🌟 💫 🪩 🎶 🎵 📸 🏆 👑",
+  "Amour": "❤️ 💖 💕 💞 💍 💐 🌹 😍 😘 💋 🕊️ 💒 🤍 💛",
+  "Smileys": "😀 😂 🤩 😎 😜 🥰 😇 🤪 😁 🤗 😻 👍 👏 🙌 ✌️",
+  "Noël et hiver": "🎄 🎅 🤶 ❄️ ⛄ 🎁 🔔 🦌 🕯️ 🌟 🧦",
+  "Saisons et thèmes": "🌴 ☀️ 🌈 🌸 🌻 🍂 🎃 👻 🦇 🐣 ⚽ 🏉 🎓 🍼 🧸",
+};
+$("#emojis").innerHTML = Object.entries(EMOJIS).map(([t, l]) => `<h3 style="margin:8px 0 4px;font-size:13px;color:var(--gris)">${t}</h3><div class="emojis">${l.split(" ").map(e => `<span>${e}</span>`).join("")}</div>`).join("");
+$("#emojis").onclick = (e) => { if (e.target.tagName === "SPAN") { ajouter(emoji(e.target.textContent)); fermerFenetre("f-emoji"); } };
+$("#o-emoji").onclick = () => $("#f-emoji").classList.add("ouvert");
+
+// Fond
+$("#o-fond").onclick = () => {
+  const f = projet.fond;
+  $("#fond-type").value = f.type; $("#fond-c1").value = f.c1; $("#fond-c2").value = f.c2; $("#fond-angle").value = f.angle || 0;
+  majFond(); $("#f-fond").classList.add("ouvert");
+};
+function majFond() { const t = $("#fond-type").value; $("#fond-c2-l").style.display = $("#fond-angle-l").style.display = t === "degrade" ? "" : "none"; }
+["fond-type", "fond-c1", "fond-c2", "fond-angle"].forEach(id => $("#" + id).addEventListener("input", () => {
+  projet.fond = { type: $("#fond-type").value, c1: $("#fond-c1").value, c2: $("#fond-c2").value, angle: +$("#fond-angle").value };
+  majFond(); dessiner(); clearTimeout(majFond.t); majFond.t = setTimeout(memoriser, 400);
+}));
+
+// ---------------- Modèles par type de fête ----------------
+function modele(cle) {
+  const n = NOM, d = dateFr(DATE), cadre = CHAMP === "overlay", fin = CHAMP === "outro";
+  const titre = fin ? "Merci !" : n;
+  const M = {
+    mariage: { nom: "Mariage", fond: ["#F7F1E6", "#E9DCC3", 180], c: [
+      texte(titre, { police: "Great Vibes", taille: 190, couleur: "#9C7A3C", ombre: false, y: 780 }),
+      texte(fin ? n : d, { police: "Cinzel", taille: 60, couleur: "#6B5A3A", ombre: false, y: 1010 }),
+      emoji("💍", { taille: 170, y: 520 }), emoji("🤍", { taille: 90, x: 300, y: 1230 }), emoji("🤍", { taille: 90, x: 780, y: 1230 })] },
+    anniversaire: { nom: "Anniversaire", fond: ["#FF7A90", "#F2D43A", 150], c: [
+      texte(fin ? "Merci d'être venus !" : "Joyeux\nanniversaire", { police: "Pacifico", taille: 140, couleur: "#ffffff", contour: "#C2185B", contourL: 6, y: 820 }),
+      texte(fin ? n : n, { police: "Montserrat", taille: 70, couleur: "#ffffff", y: 1130 }),
+      emoji("🎂", { taille: 220, y: 470 }), emoji("🎈", { taille: 170, x: 170, y: 1500, rot: -12 }), emoji("🎉", { taille: 170, x: 900, y: 1520, rot: 10 })] },
+    gala: { nom: "Gala, soirée chic", fond: ["#0B0B0F", "#2A2318", 170], c: [
+      texte(titre, { police: "Cinzel", taille: 120, couleur: "#E3C276", ombre: false, y: 860 }),
+      texte(fin ? n : d, { police: "Playfair Display", taille: 56, couleur: "#F5E7C4", ombre: false, y: 1040 }),
+      emoji("✨", { taille: 120, x: 230, y: 610 }), emoji("✨", { taille: 90, x: 860, y: 1220 })] },
+    noel: { nom: "Noël", fond: ["#0E4D2C", "#7A1220", 160], c: [
+      texte(fin ? "Joyeuses fêtes !" : n, { police: "Lobster", taille: 140, couleur: "#ffffff", y: 860 }),
+      texte(fin ? n : d, { police: "Montserrat", taille: 56, couleur: "#F7D774", y: 1060 }),
+      emoji("🎄", { taille: 220, y: 520 }), emoji("❄️", { taille: 100, x: 190, y: 1350 }), emoji("🎁", { taille: 130, x: 880, y: 1360 })] },
+    entreprise: { nom: "Entreprise, séminaire", fond: ["#17405F", "#2C9C9E", 160], c: [
+      texte(titre, { police: "Montserrat", taille: 110, couleur: "#ffffff", y: 880 }),
+      texte(fin ? n : d, { police: "Poppins", taille: 54, couleur: "#D8F0F0", ombre: false, y: 1030 })] },
+    enfant: { nom: "Baptême, enfant", fond: ["#BDE3F7", "#FCE1EC", 170], c: [
+      texte(titre, { police: "Amatic SC", taille: 190, couleur: "#3A6EA5", ombre: false, y: 860 }),
+      texte(fin ? n : d, { police: "Caveat", taille: 76, couleur: "#C45C8A", ombre: false, y: 1060 }),
+      emoji("🧸", { taille: 200, y: 520 }), emoji("⭐", { taille: 90, x: 200, y: 1300 }), emoji("🍼", { taille: 110, x: 880, y: 1300 })] },
+    nouvelan: { nom: "Nouvel an", fond: ["#0A1030", "#2B1650", 170], c: [
+      texte(fin ? "Bonne année !" : n, { police: "Abril Fatface", taille: 130, couleur: "#F2D43A", y: 860 }),
+      texte(fin ? n : d, { police: "Montserrat", taille: 56, couleur: "#ffffff", y: 1050 }),
+      emoji("🎆", { taille: 200, y: 520 }), emoji("✨", { taille: 110, x: 210, y: 1300 }), emoji("🎇", { taille: 130, x: 870, y: 1320 })] },
+    halloween: { nom: "Halloween", fond: ["#120A1F", "#3A1A05", 170], c: [
+      texte(titre, { police: "Permanent Marker", taille: 120, couleur: "#FF8A1E", y: 860 }),
+      texte(fin ? n : d, { police: "Montserrat", taille: 54, couleur: "#ffffff", y: 1040 }),
+      emoji("🎃", { taille: 210, y: 520 }), emoji("👻", { taille: 130, x: 200, y: 1320 }), emoji("🦇", { taille: 120, x: 870, y: 1300 })] },
+  };
+  const m = M[cle];
+  // Titre trop long pour la largeur : on réduit la taille
+  m.c.forEach(k => { if (k.police !== "emoji") { const l = mesure(k).w; if (l > W - 110) k.taille = Math.floor(k.taille * (W - 110) / l); } });
+  if (cadre) {
+    // Cadre : fond transparent, titre en bas et décor dans les coins pour laisser la place aux invités
+    const [t1, t2, ...deco] = m.c;
+    const c = [Object.assign(t1, { y: 1640, taille: Math.min(t1.taille, 120), ombre: true, contourL: t1.contourL || 0 }),
+      Object.assign(t2, { y: 1790, taille: 48, ombre: true })];
+    const coins = [[130, 170], [950, 170], [130, 1450], [950, 1450]];
+    deco.forEach((e, i) => c.push(Object.assign(e, { x: coins[i][0], y: coins[i][1], taille: 130 })));
+    if (["mariage", "enfant"].includes(cle)) { c[0].couleur = "#ffffff"; c[0].contour = "#7A5C24"; c[0].contourL = 4; c[1].couleur = "#ffffff"; }
+    return { version: 1, fond: { type: "transparent", c1: m.fond[0], c2: m.fond[1], angle: m.fond[2] }, calques: c.map(k => Object.assign(k, { id: nouvelId() })) };
+  }
+  return { version: 1, fond: { type: "degrade", c1: m.fond[0], c2: m.fond[1], angle: m.fond[2] }, calques: m.c.map(k => Object.assign(k, { id: nouvelId() })) };
+}
+const MODELES = ["mariage", "anniversaire", "gala", "noel", "entreprise", "enfant", "nouvelan", "halloween"];
+$("#o-modeles").onclick = () => {
+  $("#modeles").innerHTML = MODELES.map(k => `<div class="modele" data-m="${k}"><canvas width="270" height="480"></canvas>${modele(k).calques.length ? "" : ""}<div>${({ mariage: "Mariage", anniversaire: "Anniversaire", gala: "Gala, soirée chic", noel: "Noël", entreprise: "Entreprise", enfant: "Baptême, enfant", nouvelan: "Nouvel an", halloween: "Halloween" })[k]}</div></div>`).join("");
+  document.querySelectorAll(".modele").forEach(d => {
+    const sauve = projet; projet = modele(d.dataset.m);
+    const x = d.querySelector("canvas").getContext("2d"); x.scale(0.25, 0.25); rendu(x, false);
+    projet = sauve;
+    d.onclick = () => { projet = modele(d.dataset.m); memoriser(); choisir(null); fermerFenetre("f-modeles"); };
+  });
+  $("#f-modeles").classList.add("ouvert");
+};
+
+// ---------------- Détourage ----------------
+function remplacerImage(c, src) {
+  return charger(src).then(im => {
+    if (!im) return;
+    const ancienne = images.get(c.src), k = ancienne ? c.l / ancienne.width : 1;
+    c.src = src; c.l = im.width * k; autocollants.delete(src);
+    memoriser(); dessiner(); proprietes();
+  });
+}
+/** Recadre une image sur sa partie visible (après détourage). */
+function rogner(canvas) {
+  const x = canvas.getContext("2d"), d = x.getImageData(0, 0, canvas.width, canvas.height).data;
+  let x0 = canvas.width, y0 = canvas.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < canvas.height; y++) for (let i = 0; i < canvas.width; i++) if (d[(y * canvas.width + i) * 4 + 3] > 16) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0 || y1 <= y0) return null;
+  const c = document.createElement("canvas"); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext("2d").drawImage(canvas, -x0, -y0);
+  return c.toDataURL("image/png");
+}
+function toileDe(im) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); return c; }
+
+let segmenteur = null;
+async function mediapipe() {
+  if (segmenteur) return segmenteur;
+  const v = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs");
+  const fs = await v.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm");
+  segmenteur = await v.ImageSegmenter.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite" },
+    runningMode: "IMAGE", outputCategoryMask: false, outputConfidenceMasks: true,
+  });
+  return segmenteur;
+}
+const attentes = {};
+window.detourResultat = (id, src, erreur) => { const f = attentes[id]; delete attentes[id]; if (f) f(src, erreur); };
+
+async function detourer(c) {
+  const src0 = c.src0 || c.src;
+  const im = await charger(src0);
+  attente("Détourage en cours…");
+  try {
+    let res;
+    if (PONT && PONT.detourer) {
+      // Téléphone : détourage par Android (ML Kit), sans internet une fois le module installé
+      res = await new Promise((ok, ko) => {
+        const id = nouvelId();
+        attentes[id] = (src, err) => src ? ok(src) : ko(new Error(err || "détourage impossible"));
+        PONT.detourer(id, toileDe(im).toDataURL("image/png"));
+      });
+      const im2 = await charger(res); res = rogner(toileDe(im2)) || res;
+    } else {
+      attente("Détourage en cours… (la première fois, chargement de l'outil : 20 s environ)");
+      const seg = await mediapipe();
+      const cv = toileDe(im);
+      const fond = await new Promise((ok, ko) => {
+        try { seg.segment(cv, r => ok(r.confidenceMasks[0].getAsFloat32Array().slice())); } catch (e) { ko(e); }
+      });
+      const x = cv.getContext("2d"), data = x.getImageData(0, 0, cv.width, cv.height);
+      for (let i = 0; i < fond.length; i++) {
+        const a = Math.min(1, Math.max(0, ((1 - fond[i]) - 0.25) / 0.5));
+        data.data[i * 4 + 3] = Math.round(data.data[i * 4 + 3] * a);
+      }
+      x.putImageData(data, 0, 0);
+      res = rogner(cv);
+      if (!res) throw new Error("aucune personne trouvée sur la photo");
+    }
+    c.src0 = src0;
+    await remplacerImage(c, res);
+    toast("Détourage terminé");
+  } catch (e) {
+    toast("Détourage impossible : " + (e.message || e));
+  }
+  attente();
+}
+
+/** Enlève un fond uni (blanc, couleur) en partant des bords : pratique pour les logos. */
+async function fondUni(c, tol) {
+  const im = await charger(c.src);
+  const cv = toileDe(im), x = cv.getContext("2d"), w = cv.width, h = cv.height;
+  const img = x.getImageData(0, 0, w, h), d = img.data;
+  const coins = [0, w - 1, (h - 1) * w, h * w - 1];
+  const ref = [0, 1, 2].map(k => coins.reduce((s, p) => s + d[p * 4 + k], 0) / 4);
+  const proche = (p) => Math.hypot(d[p * 4] - ref[0], d[p * 4 + 1] - ref[1], d[p * 4 + 2] - ref[2]) < tol;
+  const vu = new Uint8Array(w * h), pile = [];
+  for (let i = 0; i < w; i++) pile.push(i, (h - 1) * w + i);
+  for (let j = 0; j < h; j++) pile.push(j * w, j * w + w - 1);
+  while (pile.length) {
+    const p = pile.pop();
+    if (vu[p] || !proche(p)) continue;
+    vu[p] = 1; d[p * 4 + 3] = 0;
+    const i = p % w;
+    if (i > 0) pile.push(p - 1); if (i < w - 1) pile.push(p + 1);
+    if (p >= w) pile.push(p - w); if (p < w * (h - 1)) pile.push(p + w);
+  }
+  // Bords adoucis
+  for (let p = 0; p < w * h; p++) if (!vu[p] && d[p * 4 + 3] > 0) {
+    const i = p % w;
+    const n = (i > 0 && vu[p - 1]) + (i < w - 1 && vu[p + 1]) + (p >= w && vu[p - w]) + (p < w * (h - 1) && vu[p + w]);
+    if (n) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * (1 - n * 0.2));
+  }
+  x.putImageData(img, 0, 0);
+  const res = rogner(cv);
+  if (!res) { toast("Tolérance trop forte : tout a été effacé"); return; }
+  c.src0 = c.src0 || c.src;
+  await remplacerImage(c, res);
+  toast("Fond enlevé");
+}
+
+// ---------------- Ouverture et enregistrement (appli ou espace organisateur) ----------------
+function exporter() {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  rendu(c.getContext("2d"), false);
+  return c.toDataURL("image/png");
+}
+$("#enregistrer").onclick = async () => {
+  attente("Enregistrement…");
+  await document.fonts.ready;
+  const png = exporter(), json = JSON.stringify(projet);
+  if (PONT) { PONT.enregistrer(png.split(",")[1], json); return; }
+  parent.postMessage({ type: "vo360-editeur", action: "enregistrer", champ: CHAMP, png, projet: json }, "*");
+};
+$("#fermer").onclick = () => {
+  if (position > 0 && !confirm("Fermer sans enregistrer les changements ?")) return;
+  if (PONT) PONT.fermer(); else parent.postMessage({ type: "vo360-editeur", action: "fermer" }, "*");
+};
+window.retour = () => $("#fermer").click();   // bouton retour d'Android
+
+async function ouvrir(json, imageActuelle) {
+  await Promise.all(POLICES.map(f => document.fonts.load(`${GRAS[f] || 400} 40px "${f}"`).catch(() => {})));
+  try { if (json) projet = JSON.parse(json); } catch (e) { projet = vide(); }
+  if (!json && imageActuelle) {
+    // Image choisie avant l'éditeur : elle devient le premier calque, modifiable
+    const im = await charger(imageActuelle);
+    if (im) projet.calques.push({ id: nouvelId(), type: "image", src: imageActuelle, src0: imageActuelle, l: W, x: W / 2, y: H / 2, rot: 0, opacite: 1, nom: "Image actuelle" });
+  }
+  await chargerImages();
+  histoire = []; position = -1; memoriser();
+  dessiner(); listeCalques(); proprietes();
+}
+$("#titre").textContent = (TITRES[CHAMP] || "Écran") + " · " + NOM;
+if (PONT) ouvrir(PONT.charger(), PONT.imageActuelle());
+else {
+  window.addEventListener("message", e => {
+    const m = e.data; if (!m || m.type !== "vo360-editeur") return;
+    if (m.action === "projet") ouvrir(m.projet, m.image);
+    if (m.action === "erreur") { attente(); toast(m.message); }
+  });
+  if (parent !== window) parent.postMessage({ type: "vo360-editeur", action: "pret" }, "*");
+  else ouvrir(null, null);   // page ouverte seule : écran vide pour essayer
+}
+</script>
+</body>
+</html>

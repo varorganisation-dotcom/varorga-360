@@ -22,12 +22,32 @@ class EventEditActivity : AppCompatActivity() {
     private var pendingField: String? = null
     private val fileLabels = mutableMapOf<String, TextView>()
     private var durationListener: ((Int) -> Unit)? = null
+    private var collect: () -> Unit = {}
+
+    override fun onResume() {
+        super.onResume()
+        // Retour de l'éditeur d'écrans : on reprend les images qu'il vient d'enregistrer
+        if (!::ev.isInitialized) return
+        Store.event(this, ev.id)?.let { s ->
+            ev.overlayPath = s.overlayPath; ev.introPath = s.introPath; ev.outroPath = s.outroPath
+            ev.overlayId = s.overlayId; ev.introId = s.introId; ev.outroId = s.outroId; ev.projets = s.projets
+        }
+        refreshFileLabels()
+    }
+
+    private fun openEditor(champ: String) {
+        collect()
+        Store.saveEvent(this, ev)
+        startActivity(android.content.Intent(this, EditorActivity::class.java).putExtra("id", ev.id).putExtra("champ", champ))
+    }
 
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         val field = pendingField ?: return@registerForActivityResult
         if (uri != null) {
             val dest = File(Store.eventDir(this, ev.id), "$field.png")
             contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
+            // Image choisie à la main : l'ancien projet de l'éditeur ne correspond plus
+            Store.projetFile(this, ev.id, field).delete(); ev.projets.remove(field)
             when (field) {
                 "overlay" -> { ev.overlayPath = dest.absolutePath; ev.overlayId = null }
                 "intro" -> { ev.introPath = dest.absolutePath; ev.introId = null }
@@ -108,6 +128,12 @@ class EventEditActivity : AppCompatActivity() {
         val filterGallery = FilterGallery(this, ev.filter)
         col.addView(filterGallery.view)
 
+        // Effets animés
+        col.addView(Ui.title(this, "Effets animés"))
+        col.addView(Ui.label(this, "Paillettes, cœurs, confettis… sur toute la vidéo.", 13f))
+        val effectGallery = EffectGallery(this, ev.effect, filterGallery.sample)
+        col.addView(effectGallery.view)
+
         // Texte incrusté
         col.addView(Ui.title(this, "Texte sur la vidéo"))
         col.addView(Ui.label(this, "Ex. « Julie & Marc », « Gala Rotary 2026 », #soiréeVarOrga (laisser vide = pas de texte)", 13f))
@@ -136,11 +162,12 @@ class EventEditActivity : AppCompatActivity() {
         val front = Switch(this).apply { text = "Caméra avant (selfie)"; isChecked = ev.frontCamera }
         col.addView(front)
 
-        // Fichiers
-        col.addView(Ui.label(this, "Images : format vertical 1080 x 1920 conseillé"))
-        fileRow(col, "overlay", "Cadre / logo par-dessus la vidéo (PNG transparent)", "image/*")
-        fileRow(col, "intro", "Image de début", "image/*")
-        fileRow(col, "outro", "Image de fin", "image/*")
+        // Écrans : éditeur par calques (photos détourées, textes, emojis, modèles) ou image toute faite
+        col.addView(Ui.title(this, "Éditeur d'écrans"))
+        col.addView(Ui.label(this, "Compose chaque écran par calques : photos (détourage automatique), textes avec 16 polices, emojis, modèles par type de fête. Ou choisis une image toute faite (1080 x 1920).", 13f))
+        fileRow(col, "intro", "Écran de début", "image/*")
+        fileRow(col, "overlay", "Cadre posé sur la vidéo", "image/*")
+        fileRow(col, "outro", "Écran de fin", "image/*")
         refreshFileLabels()
 
         // Musique : un morceau de la réserve, choix sur la borne, ou aucune
@@ -162,7 +189,7 @@ class EventEditActivity : AppCompatActivity() {
         col.addView(Ui.label(this, "Les musiques s'ajoutent dans « Musiques en réserve » (10 max) depuis l'accueil.", 13f))
 
         col.addView(Ui.spacer(this))
-        col.addView(Ui.button(this, "Enregistrer", primary = true) {
+        collect = {
             ev.name = name.text.toString().trim().ifBlank { "Événement" }
             ev.date = date.text.toString().trim()
             ev.durationSec = dur.progress + 5
@@ -178,6 +205,10 @@ class EventEditActivity : AppCompatActivity() {
             ev.fps = fpsIds[fpsGroup.checkedRadioButtonId] ?: 120
             ev.frontCamera = front.isChecked
             ev.music = musicIds[musicGroup.checkedRadioButtonId] ?: MusicChoice.ON_BOOTH
+            ev.effect = effectGallery.selected
+        }
+        col.addView(Ui.button(this, "Enregistrer", primary = true) {
+            collect()
             Store.saveEvent(this, ev)
             Store.setActiveEvent(this, ev.id)
             Sync.start(this)
@@ -197,7 +228,11 @@ class EventEditActivity : AppCompatActivity() {
     private fun fileRow(col: android.widget.LinearLayout, field: String, label: String, mime: String) {
         val status = Ui.label(this, "", 13f)
         fileLabels[field] = status
-        col.addView(Ui.button(this, label) { pendingField = field; picker.launch(mime) })
+        col.addView(Ui.label(this, label))
+        val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        row.addView(Ui.button(this, "✏️ Éditeur") { openEditor(field) }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(Ui.button(this, "Image…") { pendingField = field; picker.launch(mime) }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        col.addView(row)
         col.addView(status)
         status.setOnLongClickListener {
             when (field) {
@@ -205,6 +240,7 @@ class EventEditActivity : AppCompatActivity() {
                 "intro" -> { ev.introPath = null; ev.introId = null }
                 "outro" -> { ev.outroPath = null; ev.outroId = null }
             }
+            Store.projetFile(this, ev.id, field).delete(); ev.projets.remove(field)
             refreshFileLabels(); true
         }
     }

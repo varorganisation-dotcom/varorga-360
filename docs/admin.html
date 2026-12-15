@@ -120,6 +120,13 @@
   .boite textarea { width: 100%; height: 90px; font: 12px monospace; border: 1px solid var(--ligne); border-radius: 8px; padding: 8px; }
   .lecteur { width: min(380px, 90vw); aspect-ratio: 9/16; background: #000; border-radius: 12px; overflow: hidden; }
   .lecteur video, .lecteur iframe { width: 100%; height: 100%; border: 0; object-fit: contain; }
+  #editeur-plein { position: fixed; inset: 0; z-index: 40; background: #fff; display: none; }
+  #editeur-plein.ouvert { display: block; }
+  #editeur-plein iframe { width: 100%; height: 100%; border: 0; }
+  .effets { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+  .effet { text-align: center; font-size: 12px; color: var(--gris); cursor: pointer; border: 3px solid transparent; border-radius: 10px; padding: 4px; }
+  .effet.choisi { border-color: var(--bleu); color: var(--bleu); font-weight: 600; }
+  .effet canvas { width: 100%; aspect-ratio: 9/16; border-radius: 6px; display: block; margin-bottom: 4px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--nuit); color: #fff; padding: 10px 18px; border-radius: 10px; display: none; z-index: 20; }
   .message { text-align: center; color: var(--gris); padding: 40px 10px; }
   @media (max-width: 860px) {
@@ -167,11 +174,13 @@
   <p style="text-align:center"><a class="btn" id="l-dl" target="_blank" rel="noopener">Télécharger</a> <button onclick="fermerLecteur()">Fermer</button></p>
 </div></div>
 
+<div id="editeur-plein"></div>
 <input type="file" id="televerser" accept="video/mp4" multiple style="display:none">
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
 <script src="js/qrcode.js"></script>
+<script src="js/effets.js"></script>
 <script>
 "use strict";
 const API = window.VARORGA360_API;
@@ -218,7 +227,7 @@ function nouvelEvenement() {
   return { id: nouvelId(8), name: "Nouvel événement", date: aujourdhui(), durationSec: 10, countdownSec: 3, profile: "classique", fps: 120,
     frontCamera: true, camV2: true, music: "borne", introMs: 2000, outroMs: 2500, timeline: "", filter: "aucun", boomerang: false,
     text: "", textDate: false, textTop: false, guestChoice: false, attract: true, overlayId: null, introId: null, outroId: null,
-    shareEnabled: true, updatedAt: 0 };
+    shareEnabled: true, effect: "aucun", projets: {}, updatedAt: 0 };
 }
 
 // ---------- Serveur ----------
@@ -359,7 +368,9 @@ function dessinerMenu() {
   document.querySelectorAll("[data-s]").forEach(a => a.onclick = () => { section = a.dataset.s; dessinerMenu(); afficher(); });
 }
 
+let arretsApercus = [];
 function afficher() {
+  arretsApercus.forEach(f => f()); arretsApercus = [];
   history.replaceState(null, "", "#e=" + courant.id + "/" + section);
   ({ tableau, borne, vitesse: pageVitesse, musique, ecrans, filtres: pageFiltres, texte, partage: pagePartage, stats: pageStats })[section]();
 }
@@ -590,7 +601,9 @@ function ecrans() {
     <div class="panneau"><h2>Images (format vertical 1080 × 1920)</h2><div class="images">${IMAGES.map(([k, n, d]) => `<div class="image"><b>${n}</b><div class="note">${d}</div>
       <img id="img-${k}" alt="" style="display:none"><div class="note" id="img-${k}-etat">${courant[k + "Id"] ? "chargement…" : "aucune"}</div>
       <input type="file" accept="image/*" id="img-${k}-fichier" style="display:none">
-      <button onclick="document.getElementById('img-${k}-fichier').click()">Choisir…</button> <button id="img-${k}-retirer">Retirer</button></div>`).join("")}</div>
+      <button class="primaire" onclick="ouvrirEditeur('${k}')">✏️ Créer dans l'éditeur</button>
+      <p style="margin:6px 0 0"><button onclick="document.getElementById('img-${k}-fichier').click()">Choisir une image…</button> <button id="img-${k}-retirer">Retirer</button></p></div>`).join("")}</div>
+      <p class="note">L'éditeur permet de composer l'écran par calques : photos (avec détourage automatique), textes avec 16 polices, emojis, fond, et des modèles par type de fête.</p>
       <div class="champs" style="margin-top:14px">
         <label class="champ">Durée de l'écran de début (s)<input type="number" id="f-introMs" min="0" max="10" step="0.5" value="${(courant.introMs ?? 2000) / 1000}"></label>
         <label class="champ">Durée de l'écran de fin (s)<input type="number" id="f-outroMs" min="0" max="10" step="0.5" value="${(courant.outroMs ?? 2500) / 1000}"></label></div></div>`,
@@ -598,6 +611,8 @@ function ecrans() {
       courant.introMs = Math.round(+v("introMs").value * 1000); courant.outroMs = Math.round(+v("outroMs").value * 1000);
       for (const [k] of IMAGES) {
         if (!(k in nouvelles)) continue;
+        courant.projets = courant.projets || {};
+        delete courant.projets[k];   // image choisie à la main : le projet de l'éditeur ne correspond plus
         if (nouvelles[k] === null) { courant[k + "Id"] = null; continue; }
         $("#r-etat").textContent = "Envoi de l'image…";
         const r = await appel("asset.put", { eventId: courant.id, eventName: courant.name, eventDate: courant.date, field: k, mime: "image/png", data: nouvelles[k].split(",")[1] });
@@ -618,10 +633,56 @@ function ecrans() {
   });
 }
 
+// ---------- Éditeur d'écrans (même page que dans l'appli du téléphone) ----------
+const b64Texte = (t) => btoa(unescape(encodeURIComponent(t)));
+const texteB64 = (b) => decodeURIComponent(escape(atob(b)));
+function ouvrirEditeur(champ) {
+  const z = $("#editeur-plein");
+  z.innerHTML = `<iframe src="editeur/index.html?${new URLSearchParams({ champ, nom: courant.name, date: courant.date || "" })}"></iframe>`;
+  z.classList.add("ouvert");
+  const frame = z.querySelector("iframe");
+  const envoyer = (m) => frame.contentWindow.postMessage({ type: "vo360-editeur", ...m }, "*");
+  window.onmessage = async (e) => {
+    const m = e.data; if (!m || m.type !== "vo360-editeur" || e.source !== frame.contentWindow) return;
+    if (m.action === "pret") {
+      let projet = null, image = null;
+      try {
+        const pid = (courant.projets || {})[champ];
+        if (pid) projet = texteB64((await appel("asset.get", { fileId: pid })).data);
+        else if (courant[champ + "Id"]) { const r = await appel("asset.get", { fileId: courant[champ + "Id"] }); image = `data:${r.mime};base64,${r.data}`; }
+      } catch (err) { toast("Projet précédent illisible : " + err.message); }
+      envoyer({ action: "projet", projet, image });
+    }
+    if (m.action === "fermer") { z.classList.remove("ouvert"); z.innerHTML = ""; window.onmessage = null; }
+    if (m.action === "enregistrer") {
+      try {
+        const base = { eventId: courant.id, eventName: courant.name, eventDate: courant.date };
+        const img = await appel("asset.put", { ...base, field: champ, mime: "image/png", data: m.png.split(",")[1] });
+        const prj = await appel("asset.put", { ...base, field: "projet" + champ, mime: "application/json", data: b64Texte(m.projet) });
+        courant[champ + "Id"] = img.fileId;
+        courant.projets = { ...(courant.projets || {}), [champ]: prj.fileId };
+        await enregistrer(courant, true);
+        toast("Écran enregistré. Le téléphone le recevra à sa prochaine synchronisation.");
+        z.classList.remove("ouvert"); z.innerHTML = ""; window.onmessage = null;
+        if (section === "ecrans") afficher();
+      } catch (err) { envoyer({ action: "erreur", message: "Enregistrement impossible : " + err.message }); }
+    }
+  };
+}
+
 function pageFiltres() {
-  let filtre = courant.filter || "aucun";
-  pageReglages("Filtres et effets", `<div class="panneau"><h2>Filtre couleur</h2><div class="filtres" id="filtres"></div>
-    <p class="note">Aperçu approximatif : le rendu exact se voit sur la vidéo finale.</p></div>`, () => { courant.filter = filtre; });
+  let filtre = courant.filter || "aucun", effet = courant.effect || "aucun";
+  pageReglages("Filtres et effets", `<div class="panneau"><h2>Effets animés sur la vidéo</h2>
+    <p class="note">Paillettes, cœurs, confettis… posés sur toute la vidéo (écrans de début et de fin compris).</p>
+    <div class="effets" id="effets"></div></div>
+    <div class="panneau"><h2>Filtre couleur</h2><div class="filtres" id="filtres"></div>
+    <p class="note">Aperçu approximatif : le rendu exact se voit sur la vidéo finale.</p></div>`, () => { courant.filter = filtre; courant.effect = effet; });
+  const fond = new Image(); fond.src = "img/exemple-filtre.svg";
+  $("#effets").innerHTML = VO360Effets.liste.map(e => `<div class="effet ${e.id === effet ? "choisi" : ""}" data-e="${e.id}"><canvas width="216" height="384"></canvas>${e.nom}</div>`).join("");
+  document.querySelectorAll("[data-e]").forEach(d => {
+    arretsApercus.push(VO360Effets.apercu(d.querySelector("canvas"), d.dataset.e, fond));
+    d.onclick = () => { effet = d.dataset.e; document.querySelectorAll("[data-e]").forEach(x => x.classList.toggle("choisi", x === d)); };
+  });
   function dessiner() {
     $("#filtres").innerHTML = FILTRES.map(([id, n, css]) => `<div class="filtre ${id === filtre ? "choisi" : ""}" data-f="${id}"><div class="apercu" style="filter:${css}"></div>${n}</div>`).join("");
     document.querySelectorAll("[data-f]").forEach(e => e.onclick = () => { filtre = e.dataset.f; dessiner(); });

@@ -19,6 +19,7 @@ object Sync {
     private val running = AtomicBoolean(false)
     private val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val CHAMPS = listOf("overlay", "intro", "outro")
 
     /** Lance une synchronisation en arrière-plan ; onDone(message) sur le fil principal. */
     fun start(ctx: Context, onDone: ((Boolean, String) -> Unit)? = null) {
@@ -103,6 +104,17 @@ object Sync {
         if (ev.overlayPath != null && ev.overlayId == null) ev.overlayId = upload("overlay", ev.overlayPath)
         if (ev.introPath != null && ev.introId == null) ev.introId = upload("intro", ev.introPath)
         if (ev.outroPath != null && ev.outroId == null) ev.outroId = upload("outro", ev.outroPath)
+        // Projets de l'éditeur d'écrans (calques), pour les retrouver et les modifier sur le PC
+        for (f in CHAMPS) {
+            val pf = Store.projetFile(ctx, ev.id, f)
+            if (!pf.exists()) { ev.projets.remove(f); continue }
+            if (ev.projets.optString(f, "").isNotBlank()) continue
+            val data = Base64.encodeToString(pf.readBytes(), Base64.NO_WRAP)
+            ev.projets.put(f, call(ctx, "asset.put") {
+                put("eventId", ev.id); put("eventName", ev.name); put("eventDate", ev.date)
+                put("field", "projet$f"); put("mime", "application/json"); put("data", data)
+            }.getString("fileId"))
+        }
         val json = ev.toJson().apply { remove("overlayPath"); remove("introPath"); remove("outroPath") }
         call(ctx, "events.save") { put("event", json) }
         Store.saveEvent(ctx, ev, touch = false)
@@ -122,6 +134,14 @@ object Sync {
         ev.overlayPath = image("overlay", ev.overlayId, old?.overlayId, old?.overlayPath)
         ev.introPath = image("intro", ev.introId, old?.introId, old?.introPath)
         ev.outroPath = image("outro", ev.outroId, old?.outroId, old?.outroPath)
+        for (f in CHAMPS) {
+            val id = ev.projets.optString(f, "")
+            val pf = Store.projetFile(ctx, ev.id, f)
+            if (id.isBlank()) { pf.delete(); continue }
+            if (old != null && old.projets.optString(f, "") == id && pf.exists()) continue
+            val r = call(ctx, "asset.get") { put("fileId", id) }
+            pf.writeBytes(Base64.decode(r.getString("data"), Base64.DEFAULT))
+        }
         // La musique choisie sur le PC ne peut être que « sur la borne » ou « aucune » : on garde un morceau du téléphone.
         if (old != null && ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = old.music
         if (ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = MusicChoice.ON_BOOTH

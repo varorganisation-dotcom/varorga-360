@@ -26,6 +26,8 @@ data class EventConfig(
     var outroMs: Long = 2500,
     var timeline: String = "",          // blocs de vitesse, ex. "N:2.5,R:5,N:2.5" (vide = profil)
     var filter: String = "aucun",       // filtre couleur (voir Filters)
+    var effect: String = "aucun",       // effet animé : paillettes, cœurs… (voir Particles)
+    var projets: JSONObject = JSONObject(), // projets de l'éditeur d'écrans sur le Drive : {"intro": id, "overlay": id, "outro": id}
     var boomerang: Boolean = false,     // rembobinage à la fin de la vidéo
     var text: String = "",              // texte incrusté (nom des mariés, hashtag…)
     var textDate: Boolean = false,      // ajoute la date de l'événement sous le texte
@@ -48,7 +50,7 @@ data class EventConfig(
         put("overlayPath", overlayPath); put("introPath", introPath)
         put("outroPath", outroPath); put("music", music)
         put("introMs", introMs); put("outroMs", outroMs)
-        put("timeline", timeline); put("filter", filter); put("boomerang", boomerang)
+        put("timeline", timeline); put("filter", filter); put("effect", effect); put("projets", JSONObject(projets.toString())); put("boomerang", boomerang)
         put("text", text); put("textDate", textDate); put("textTop", textTop)
         put("guestChoice", guestChoice); put("attract", attract)
         put("updatedAt", updatedAt)
@@ -57,7 +59,7 @@ data class EventConfig(
 
     companion object {
         private val KNOWN = setOf("id", "name", "date", "durationSec", "countdownSec", "profile", "fps", "frontCamera", "camV2",
-            "overlayPath", "introPath", "outroPath", "music", "introMs", "outroMs", "timeline", "filter", "boomerang", "text",
+            "overlayPath", "introPath", "outroPath", "music", "introMs", "outroMs", "timeline", "filter", "effect", "projets", "boomerang", "text",
             "textDate", "textTop", "guestChoice", "attract", "updatedAt", "overlayId", "introId", "outroId",
             "videoCount", "folderId", "stats", "fromFolder")
 
@@ -79,6 +81,8 @@ data class EventConfig(
             outroMs = o.optLong("outroMs", 2500),
             timeline = o.optString("timeline", ""),
             filter = o.optString("filter", "aucun"),
+            effect = o.optString("effect", "aucun"),
+            projets = o.optJSONObject("projets") ?: JSONObject(),
             boomerang = o.optBoolean("boomerang", false),
             text = o.optString("text", ""),
             textDate = o.optBoolean("textDate", false),
@@ -151,6 +155,8 @@ object Store {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("booth360", Context.MODE_PRIVATE)
 
     fun eventDir(ctx: Context, eventId: String) = File(ctx.filesDir, "events/$eventId").apply { mkdirs() }
+    /** Projet de l'éditeur d'écrans (calques) pour intro, overlay ou outro. */
+    fun projetFile(ctx: Context, eventId: String, champ: String) = File(eventDir(ctx, eventId), "projet-$champ.json")
 
     /** Dossier des vidéos : stockage de l'appli sur le téléphone (Android/data/fr.varorganisation.booth360/files/Movies). */
     fun videoDir(ctx: Context, eventId: String) =

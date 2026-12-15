@@ -139,9 +139,9 @@ class Montage(private val ctx: Context) {
     ) {
         val frame = presentation()
         val items = mutableListOf<EditedMediaItem>()
-        imageItem(ev.introPath, ev.introMs, frame)?.let { items += it }
+        imageItem(ev.introPath, ev.introMs, frame, ev.effect)?.let { items += it }
         items += clipItem(ev, opts, rush, rushFps, withSpeed)
-        imageItem(ev.outroPath, ev.outroMs, frame)?.let { items += it }
+        imageItem(ev.outroPath, ev.outroMs, frame, ev.effect)?.let { items += it }
 
         export(composition(items, musicPath), out, onProgress) { ok, err ->
             when {
@@ -174,11 +174,11 @@ class Montage(private val ctx: Context) {
                     onProgress(75)
                     val frame = presentation()
                     val items = mutableListOf<EditedMediaItem>()
-                    imageItem(ev.introPath, ev.introMs, frame)?.let { items += it }
+                    imageItem(ev.introPath, ev.introMs, frame, ev.effect)?.let { items += it }
                     items += EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(clipFile)))
                         .setEffects(Effects(emptyList(), listOf<Effect>(frame))).build()
                     frames.forEach { f -> imageItem(f.absolutePath, FRAME_MS, frame)?.let { items += it } }
-                    imageItem(ev.outroPath, ev.outroMs, frame)?.let { items += it }
+                    imageItem(ev.outroPath, ev.outroMs, frame, ev.effect)?.let { items += it }
                     export(composition(items, musicPath), out, { p -> onProgress(75 + p / 4) }) { ok2, err2 ->
                         work.deleteRecursively()
                         onDone(ok2, err2?.let { "passe 2 : $it" })
@@ -224,10 +224,11 @@ class Montage(private val ctx: Context) {
     private fun clipItem(ev: EventConfig, opts: RenderOptions, rush: File, rushFps: Int, withSpeed: Boolean): EditedMediaItem {
         val effects = mutableListOf<Effect>(presentation())
         Filters.media3(ev.filter)?.let { effects += it }
-        overlayBitmap(ev)?.let { bmp ->
-            val overlay = BitmapOverlay.createStaticBitmapOverlay(bmp, StaticOverlaySettings.Builder().build())
-            effects += OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
-        }
+        // Effet animé (paillettes, cœurs…) sous le cadre, puis cadre + texte par-dessus
+        val overlays = mutableListOf<TextureOverlay>()
+        Particles.find(ev.effect)?.let { overlays += Particles.Overlay(it, W, H) }
+        overlayBitmap(ev)?.let { bmp -> overlays += BitmapOverlay.createStaticBitmapOverlay(bmp, StaticOverlaySettings.Builder().build()) }
+        if (overlays.isNotEmpty()) effects += OverlayEffect(ImmutableList.copyOf(overlays))
         val b = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(rush)))
             // Pas de setRemoveAudio(true) : le rush n'a pas de piste son et la séquence est « vidéo seule ».
             .setEffects(Effects(emptyList(), effects))
@@ -335,12 +336,14 @@ class Montage(private val ctx: Context) {
         transformer = null
     }
 
-    private fun imageItem(path: String?, ms: Long, frame: Presentation): EditedMediaItem? {
+    private fun imageItem(path: String?, ms: Long, frame: Presentation, effect: String? = null): EditedMediaItem? {
         if (path == null || !File(path).exists() || ms <= 0) return null
         val media = MediaItem.Builder().setUri(Uri.fromFile(File(path))).setImageDurationMs(ms).build()
+        val effects = mutableListOf<Effect>(frame)
+        Particles.find(effect)?.let { effects += OverlayEffect(ImmutableList.of<TextureOverlay>(Particles.Overlay(it, W, H))) }
         return EditedMediaItem.Builder(media)
             .setFrameRate(30)
-            .setEffects(Effects(emptyList(), listOf<Effect>(frame)))
+            .setEffects(Effects(emptyList(), effects))
             .build()
     }
 

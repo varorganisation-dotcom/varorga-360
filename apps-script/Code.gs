@@ -405,14 +405,26 @@ function magnificKey_() {
 }
 
 function magnificFetch_(chemin) {
-  var r = UrlFetchApp.fetch(MAGNIFIC_API + chemin, {
-    headers: { 'x-magnific-api-key': magnificKey_(), 'Accept-Language': 'fr-FR', Accept: 'application/json' },
-    muteHttpExceptions: true
-  });
-  var code = r.getResponseCode(), txt = r.getContentText();
-  if (code === 401 || code === 403) throw new Error('Magnific refuse la clé ou ce contenu (' + code + '). Vérifie ta clé et ton abonnement.');
+  var cle = magnificKey_();
+  // Adresse Magnific, puis l'ancienne adresse Freepik (clés créées avant le changement de nom)
+  var essais = [
+    { url: MAGNIFIC_API, entete: 'x-magnific-api-key' },
+    { url: 'https://api.freepik.com', entete: 'x-freepik-api-key' }
+  ];
+  var r, code, txt;
+  for (var i = 0; i < essais.length; i++) {
+    var h = { 'Accept-Language': 'fr-FR', Accept: 'application/json' };
+    h[essais[i].entete] = cle;
+    r = UrlFetchApp.fetch(essais[i].url + chemin, { headers: h, muteHttpExceptions: true });
+    code = r.getResponseCode(); txt = r.getContentText();
+    if (code !== 401) break;
+  }
+  var detail = '';
+  try { detail = (JSON.parse(txt).message || '').slice(0, 160); } catch (e) {}
+  if (code === 401) throw new Error('Magnific refuse la clé (401' + (detail ? ' : ' + detail : '') + '). Recopie la clé MAGNIFIC_KEY depuis la page « API Keys » de Magnific (' + cle.length + ' caractères enregistrés).');
+  if (code === 403) throw new Error('Magnific refuse l\'accès (403' + (detail ? ' : ' + detail : '') + '). Vérifie que ton abonnement inclut l\'API.');
   if (code === 429) throw new Error('Trop de demandes à Magnific pour le moment (limite du jour ?). Réessaie plus tard.');
-  if (code !== 200) throw new Error('Magnific ' + code + ' : ' + txt.slice(0, 200));
+  if (code !== 200) throw new Error('Magnific ' + code + ' : ' + (detail || txt.slice(0, 200)));
   return JSON.parse(txt);
 }
 

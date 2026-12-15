@@ -159,9 +159,15 @@ object Sync {
             val r = call(ctx, "asset.get") { put("fileId", id) }
             pf.writeBytes(Base64.decode(r.getString("data"), Base64.DEFAULT))
         }
-        // La musique choisie sur le PC ne peut être que « sur la borne » ou « aucune » : on garde un morceau du téléphone.
-        if (old != null && ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = old.music
-        if (ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = MusicChoice.ON_BOOTH
+        // Musique du Drive choisie sur le PC : téléchargée tout de suite dans la réserve du téléphone
+        if (ev.music.startsWith("drive:")) {
+            try { downloadDriveTrack(ctx, ev.music.removePrefix("drive:")) }
+            catch (e: Exception) { Store.log(ctx, "Musique du Drive non téléchargée (${ev.name}) : ${e.message}") }
+        } else {
+            // Un morceau qui n'existe que sur un autre téléphone : on garde celui d'avant, sinon « sur la borne ».
+            if (old != null && ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = old.music
+            if (ev.music != MusicChoice.NONE && ev.music != MusicChoice.ON_BOOTH && Store.track(ctx, ev.music) == null) ev.music = MusicChoice.ON_BOOTH
+        }
         Store.saveEvent(ctx, ev, touch = false)
     }
 }

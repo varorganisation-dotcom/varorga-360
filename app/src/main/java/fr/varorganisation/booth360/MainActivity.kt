@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
             }
         })
         Store.syncMessage(this).takeIf { it.isNotBlank() }?.let { col.addView(Ui.label(this, "Dernière synchronisation : $it", 13f)) }
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        col.addView(Ui.label(this, "Version de l'appli : $version", 12f))
 
         val vids = Store.videos(this)
         val pending = vids.count { !it.uploaded }

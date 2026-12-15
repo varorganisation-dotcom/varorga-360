@@ -584,14 +584,62 @@ function pageVitesse() {
 
 function musique() {
   const m = courant.music ?? "borne";
+  const telephone = m && m !== "borne" && !m.startsWith("drive:");
   pageReglages("Musique", `
     <div class="panneau"><h2>Musique de la vidéo</h2>
       <label class="case"><input type="radio" name="mu" value="borne" ${m === "borne" ? "checked" : ""}> Choisie sur la borne à chaque vidéo</label>
       <label class="case"><input type="radio" name="mu" value="" ${m === "" ? "checked" : ""}> Pas de musique</label>
-      ${m && m !== "borne" ? `<label class="case"><input type="radio" name="mu" value="${esc(m)}" checked> Morceau choisi sur le téléphone</label>` : ""}
-      <p class="note">Les musiques (10 max) sont rangées dans le téléphone pour marcher sans réseau : on les ajoute depuis l'appli, « Musiques en réserve ».
-      Le son pendant le tournage (musique de la vidéo ou Spotify) se règle dans les réglages de l'appli.</p></div>`,
-    () => { courant.music = document.querySelector("input[name=mu]:checked").value; });
+      ${telephone ? `<label class="case"><input type="radio" name="mu" value="${esc(m)}" checked> Morceau choisi sur le téléphone</label>` : ""}
+      <p class="note">Ou choisis une musique du Drive ci-dessous : le téléphone la télécharge à sa prochaine synchronisation et la garde pour marcher sans réseau.
+      Le son pendant le tournage (musique de la vidéo ou Spotify) se règle dans les réglages de l'appli.</p></div>
+    <div class="panneau"><h2>Musiques du Drive <span class="note">(Mon Drive › 17 MUSIQUES › VARORGA MP3)</span></h2>
+      <p style="display:flex;gap:8px;flex-wrap:wrap"><button id="mu-dossier" disabled>📂 Ouvrir le dossier Drive</button><button id="mu-maj">↻ Actualiser la liste</button></p>
+      <input type="search" id="mu-filtre" placeholder="Filtrer (titre, artiste…)" style="width:100%;padding:8px;border:1px solid var(--ligne);border-radius:8px;margin-bottom:8px">
+      <div id="mu-liste" style="max-height:420px;overflow-y:auto"><p class="note">Chargement…</p></div></div>
+    <div class="panneau"><h2>Chercher sur YouTube et transformer en MP3</h2>
+      <form id="mu-yt" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="search" id="mu-yt-q" placeholder="Titre, artiste ou ambiance (ex. : Daddy Cool, musique mariage)" style="flex:1 1 260px;padding:8px;border:1px solid var(--ligne);border-radius:8px">
+        <button class="primaire" type="submit">🔎 Chercher sur YouTube</button></form>
+      <p class="note">Ouvre VarOrga mp3 sur ce PC avec les résultats : coche les titres, « Ajouter et EXTRAIRE ». Les MP3 arrivent dans le dossier Drive ci-dessus : clique ensuite sur « Actualiser la liste ».
+      Si rien ne s'ouvre : lance une fois « Creer les raccourcis (double-clic) » (Drive › 19 OUTILS LOGICIELS VARORGA › Raccourcis bureau).</p></div>`,
+    () => {
+      const r = document.querySelector("input[name=mu]:checked");
+      courant.music = r ? r.value : "borne";
+      if (courant.music.startsWith("drive:")) courant.musicName = r.dataset.nom || ""; else delete courant.musicName;
+    });
+  let liste = [];
+  const afficher = () => {
+    const f = ($("#mu-filtre").value || "").toLowerCase();
+    const choisi = (document.querySelector("input[name=mu]:checked") || {}).value || m;
+    const l = liste.filter(x => !f || (x.nom + " " + x.dossier).toLowerCase().includes(f));
+    let dossier = null, html = "";
+    l.forEach(x => {
+      if (x.dossier !== dossier) { dossier = x.dossier; html += `<h3 style="margin:10px 0 4px;font-size:13px;color:var(--gris)">${esc(dossier || "VARORGA MP3")}</h3>`; }
+      const mo = Math.round(x.taille / 104857.6) / 10, lourd = x.taille > 25 * 1048576;
+      html += `<label class="case" style="display:flex;align-items:center;gap:8px"><input type="radio" name="mu" value="drive:${esc(x.id)}" data-nom="${esc(x.nom)}" ${choisi === "drive:" + x.id ? "checked" : ""} ${lourd ? "disabled" : ""}>
+        <span style="flex:1">♪ ${esc(x.nom)} <span class="note">${mo} Mo${lourd ? " · trop lourde (compilation entière)" : ""}</span></span>
+        <a href="https://drive.google.com/file/d/${encodeURIComponent(x.id)}/view" target="_blank" rel="noopener" title="Écouter dans le Drive">▶</a></label>`;
+    });
+    $("#mu-liste").innerHTML = html || `<p class="note">${liste.length ? "Aucune musique ne correspond." : "Aucune musique dans le dossier."}</p>`;
+  };
+  const charger = async () => {
+    $("#mu-liste").innerHTML = `<p class="note">Chargement…</p>`;
+    try {
+      const r = await appel("musiques.list");
+      liste = r.musiques;
+      $("#mu-dossier").disabled = false; $("#mu-dossier").onclick = () => window.open(r.dossierUrl, "_blank");
+      afficher();
+      if (m.startsWith("drive:") && !liste.some(x => "drive:" + x.id === m)) $("#mu-liste").insertAdjacentHTML("afterbegin", `<p class="note">La musique choisie avant (${esc(courant.musicName || "?")}) n'est plus dans le dossier.</p>`);
+    } catch (e) { $("#mu-liste").innerHTML = `<p class="note">Liste impossible : ${esc(e.message)}${/inconnue/.test(e.message) ? " (le serveur Apps Script n'est pas à jour : recopie Code.gs et redéploie)" : ""}</p>`; }
+  };
+  $("#mu-maj").onclick = charger;
+  $("#mu-filtre").oninput = afficher;
+  $("#mu-yt").onsubmit = (e) => {
+    e.preventDefault();
+    const q = $("#mu-yt-q").value.trim(); if (!q) return;
+    location.href = "varorga-mp3:chercher?q=" + encodeURIComponent(q);
+  };
+  charger();
 }
 
 function ecrans() {

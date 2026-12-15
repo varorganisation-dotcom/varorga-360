@@ -272,6 +272,18 @@ object Store {
 
     fun track(ctx: Context, id: String?) = tracks(ctx).firstOrNull { it.id == id }
 
+    /** Range une musique venue du Drive (id "drive:<idFichier>") dans la réserve. */
+    @Synchronized
+    fun addDriveTrack(ctx: Context, fileId: String, name: String, bytes: ByteArray): Track {
+        val id = "drive:$fileId"
+        tracks(ctx).firstOrNull { it.id == id }?.let { return it }
+        val dest = File(musicDir(ctx), "drive-" + fileId.replace(Regex("[^A-Za-z0-9_-]"), "") + ".audio")
+        dest.writeBytes(bytes)
+        val t = Track(id, name, dest.absolutePath)
+        saveTracks(ctx, tracks(ctx) + t)
+        return t
+    }
+
     // ---------- Journal des erreurs (pour le dépannage) ----------
     private fun logFile(ctx: Context) = File(ctx.filesDir, "journal.txt")
 

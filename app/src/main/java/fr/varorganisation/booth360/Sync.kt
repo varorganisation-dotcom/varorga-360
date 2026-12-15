@@ -41,6 +41,16 @@ object Sync {
         }
     }
 
+    /** Appel au serveur (à faire hors du fil principal). */
+    fun api(ctx: Context, action: String, fill: JSONObject.() -> Unit = {}) = call(ctx, action, fill)
+
+    /** Télécharge une musique du Drive dans la réserve du téléphone. */
+    fun downloadDriveTrack(ctx: Context, fileId: String): Track {
+        Store.track(ctx, "drive:$fileId")?.let { return it }
+        val r = call(ctx, "musique.get") { put("fileId", fileId) }
+        return Store.addDriveTrack(ctx, fileId, r.optString("nom", "Musique du Drive"), Base64.decode(r.getString("data"), Base64.DEFAULT))
+    }
+
     private fun call(ctx: Context, action: String, fill: JSONObject.() -> Unit = {}): JSONObject {
         val r = Uploader.postJson(Store.apiUrl(ctx), JSONObject().apply {
             put("action", action); put("secret", Store.apiSecret(ctx)); fill()
@@ -82,6 +92,13 @@ object Sync {
         for ((id, s) in server) {
             if (id in localIds || s.optBoolean("deleted")) continue
             apply(ctx, s, null); received++
+        }
+
+        // 5) Musiques du Drive choisies sur le PC : téléchargées pour marcher sans réseau
+        for (ev in Store.events(ctx)) {
+            if (!ev.music.startsWith("drive:")) continue
+            try { downloadDriveTrack(ctx, ev.music.removePrefix("drive:")) }
+            catch (e: Exception) { Store.log(ctx, "Musique du Drive non téléchargée (${ev.name}) : ${e.message}") }
         }
 
         Store.setLastSync(ctx, System.currentTimeMillis())

@@ -105,6 +105,10 @@ function doPost(e) {
     if (p.action === 'magnific.search') return json_(magnificSearch_(p));
     if (p.action === 'magnific.get') return json_(magnificGet_(p));
 
+    // ---------- Musiques du Drive (Mon Drive > 17 MUSIQUES > VARORGA MP3) ----------
+    if (p.action === 'musiques.list') return json_(listMusiques_());
+    if (p.action === 'musique.get') return json_(getMusique_(p.fileId));
+
     return json_({ ok: false, error: 'action inconnue' });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
@@ -492,4 +496,54 @@ function imageDepuis_(blob, url) {
     return meilleur;
   }
   return null;
+}
+
+// ======================= Musiques du Drive =======================
+var MUSIQUES_DOSSIER = 'VARORGA MP3';
+var MUSIQUE_MAX = 25 * 1024 * 1024;
+
+function dossierMusiques_() {
+  var it = DriveApp.getFoldersByName(MUSIQUES_DOSSIER);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) return f; }
+  return null;
+}
+
+/** Tous les MP3 / M4A du dossier et de ses sous-dossiers (PHOTOBOOTH en premier). */
+function listMusiques_() {
+  var racine = dossierMusiques_();
+  if (!racine) return { ok: false, error: 'dossier « ' + MUSIQUES_DOSSIER + ' » introuvable sur le Drive' };
+  var out = [];
+  (function parcourir(dossier, chemin, profondeur) {
+    var fs = dossier.getFiles();
+    while (fs.hasNext()) {
+      var f = fs.next();
+      if (!/\.(mp3|m4a|aac|wav|ogg)$/i.test(f.getName())) continue;
+      out.push({ id: f.getId(), nom: f.getName().replace(/\.[^.]+$/, ''), dossier: chemin, taille: f.getSize() });
+    }
+    if (profondeur > 2) return;
+    var ds = dossier.getFolders();
+    while (ds.hasNext()) { var d = ds.next(); parcourir(d, chemin ? chemin + ' / ' + d.getName() : d.getName(), profondeur + 1); }
+  })(racine, '', 0);
+  out.sort(function (a, b) {
+    var pa = /photobooth/i.test(a.dossier) ? 0 : 1, pb = /photobooth/i.test(b.dossier) ? 0 : 1;
+    return pa - pb || a.dossier.localeCompare(b.dossier) || a.nom.localeCompare(b.nom);
+  });
+  return { ok: true, dossierUrl: racine.getUrl(), musiques: out };
+}
+
+function getMusique_(fileId) {
+  var f = DriveApp.getFileById(String(fileId || ''));
+  // Sécurité : seulement des fichiers rangés sous VARORGA MP3
+  var racine = dossierMusiques_(), ok = false, parents = f.getParents(), n = 0;
+  while (parents.hasNext() && !ok && n < 6) {
+    var d = parents.next(); n++;
+    for (var k = 0; d && k < 5; k++) {
+      if (racine && d.getId() === racine.getId()) { ok = true; break; }
+      var pp = d.getParents(); d = pp.hasNext() ? pp.next() : null;
+    }
+  }
+  if (!ok) return { ok: false, error: 'fichier hors du dossier des musiques' };
+  if (f.getSize() > MUSIQUE_MAX) return { ok: false, error: 'musique trop lourde (' + Math.round(f.getSize() / 1048576) + ' Mo, 25 Mo max) : c\'est sans doute une compilation entière, prends une piste découpée' };
+  var b = f.getBlob();
+  return { ok: true, nom: f.getName().replace(/\.[^.]+$/, ''), mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) };
 }

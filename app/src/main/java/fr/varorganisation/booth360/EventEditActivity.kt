@@ -178,7 +178,9 @@ class EventEditActivity : AppCompatActivity() {
             MusicChoice.ON_BOOTH to "Choisie sur la borne à chaque vidéo",
             MusicChoice.NONE to "Pas de musique",
         )
-        Store.tracks(this).forEach { options += it.id to "♪ ${it.name}" }
+        Store.tracks(this).forEach { options += it.id to (if (it.id.startsWith("drive:")) "☁ " else "♪ ") + it.name }
+        if (ev.music.startsWith("drive:") && options.none { it.first == ev.music })
+            options += ev.music to "☁ ${ev.extras.optString("musicName", "Musique du Drive")} (arrive à la synchronisation)"
         options.forEach { (key, label) ->
             val rb = RadioButton(this).apply { text = label; id = android.view.View.generateViewId() }
             musicGroup.addView(rb); musicIds[rb.id] = key
@@ -186,7 +188,7 @@ class EventEditActivity : AppCompatActivity() {
         }
         if (musicGroup.checkedRadioButtonId == -1) (musicGroup.getChildAt(0) as RadioButton).isChecked = true
         col.addView(musicGroup)
-        col.addView(Ui.label(this, "Les musiques s'ajoutent dans « Musiques en réserve » (10 max) depuis l'accueil.", 13f))
+        col.addView(Ui.label(this, "Les musiques s'ajoutent dans « Musiques en réserve » depuis l'accueil (du téléphone ou du Drive VARORGA MP3). Sur le PC, page Musique : choix dans le Drive et recherche YouTube.", 13f))
 
         col.addView(Ui.spacer(this))
         collect = {

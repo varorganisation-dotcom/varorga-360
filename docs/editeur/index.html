@@ -66,6 +66,15 @@
   .fenetre { background: #fff; border-radius: 14px; padding: 16px; width: min(720px, 100%); max-height: 90vh; overflow-y: auto; }
   .fenetre h2 { margin: 0 0 10px; font-size: 18px; color: var(--nuit); }
   .modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+  .mag-barre { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .mag-barre input[type=search] { flex: 1 1 200px; padding: 8px 10px; border: 1px solid var(--ligne); border-radius: 8px; font-size: 15px; }
+  .mag-types { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .mag-types button.actif { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+  .mag-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+  .mag-grille figure { margin: 0; position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; border: 2px solid transparent; background: repeating-conic-gradient(#e4e8eb 0 25%, #fff 0 50%) 50% / 14px 14px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+  .mag-grille figure:hover { border-color: var(--bleu); }
+  .mag-grille img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .mag-grille .prem { position: absolute; top: 4px; right: 4px; background: #F2D43A; color: #24323A; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 5px; }
   .modele { cursor: pointer; text-align: center; font-size: 13px; }
   .modele canvas { width: 100%; aspect-ratio: 9/16; border-radius: 8px; border: 2px solid transparent; background: repeating-conic-gradient(#d9dee2 0 25%, #fff 0 50%) 50% / 16px 16px; }
   .modele:hover canvas { border-color: var(--bleu); }
@@ -100,6 +109,7 @@
     <button id="o-texte"><span>T</span>Texte</button>
     <button id="o-photo"><span>🖼️</span>Photo</button>
     <button id="o-emoji"><span>😀</span>Emojis</button>
+    <button id="o-magnific"><span>🔎</span>Magnific</button>
     <button id="o-fond"><span>▨</span>Fond</button>
     <button id="o-vider"><span>🗑️</span>Tout effacer</button>
   </div>
@@ -121,6 +131,21 @@
   <h2>Emojis et autocollants</h2>
   <div id="emojis"></div>
   <p><button onclick="fermerFenetre('f-emoji')">Fermer</button></p>
+</div></div>
+<div class="fond-fenetre" id="f-magnific"><div class="fenetre">
+  <h2>Banque d'images Magnific</h2>
+  <form class="mag-barre" id="mag-form">
+    <input type="search" id="mag-terme" placeholder="Ex. : mariage champêtre, paillettes or, ballons…" autocomplete="off">
+    <button class="primaire" type="submit">Rechercher</button>
+  </form>
+  <div class="mag-types" id="mag-types">
+    <button data-k="vector" class="actif">✏️ Dessins</button>
+    <button data-k="icon">⭐ Icônes et stickers</button>
+    <button data-k="photo">📷 Photos</button>
+  </div>
+  <p class="note" id="mag-info">Tape un mot (en français), puis touche une image pour l'ajouter comme calque. Les icônes arrivent sur fond transparent ; pour un dessin ou une photo, utilise ensuite « Détourer » ou « Enlever le fond uni ».</p>
+  <div class="mag-grille" id="mag-grille"></div>
+  <p style="display:flex;gap:8px;justify-content:space-between"><button id="mag-plus" style="display:none">Voir plus</button><button onclick="fermerFenetre('f-magnific')">Fermer</button></p>
 </div></div>
 <div class="fond-fenetre" id="f-fond"><div class="fenetre" style="max-width:420px">
   <h2>Fond de l'écran</h2>
@@ -491,6 +516,74 @@ $("#emojis").innerHTML = Object.entries(EMOJIS).map(([t, l]) => `<h3 style="marg
 $("#emojis").onclick = (e) => { if (e.target.tagName === "SPAN") { ajouter(emoji(e.target.textContent)); fermerFenetre("f-emoji"); } };
 $("#o-emoji").onclick = () => $("#f-emoji").classList.add("ouvert");
 
+// ---------------- Magnific (via le serveur VarOrga 360, qui garde la clé) ----------------
+let ACCES = null;   // { url, secret } dans l'appli, { url, session } sur le PC
+try { if (PONT && PONT.acces) ACCES = JSON.parse(PONT.acces() || "null"); } catch (e) {}
+const MAG = { kind: "vector", terme: "", page: 1, dernier: 1 };
+async function serveur(action, donnees) {
+  if (!ACCES || !ACCES.url) throw new Error("serveur non réglé (code secret du Drive à régler dans l'appli)");
+  const r = await fetch(ACCES.url, { method: "POST", body: JSON.stringify(Object.assign({ action, secret: ACCES.secret, session: ACCES.session }, donnees)) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(String(j.error || "refus du serveur").replace(/^Error: /, ""));
+  return j;
+}
+$("#o-magnific").onclick = () => { $("#f-magnific").classList.add("ouvert"); setTimeout(() => $("#mag-terme").focus(), 50); };
+$("#mag-types").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  MAG.kind = b.dataset.k;
+  $("#mag-types").querySelectorAll("button").forEach(x => x.classList.toggle("actif", x === b));
+  if (MAG.terme) chercherMagnific(1);
+};
+$("#mag-form").onsubmit = (e) => { e.preventDefault(); MAG.terme = $("#mag-terme").value.trim(); if (MAG.terme) chercherMagnific(1); };
+$("#mag-plus").onclick = () => chercherMagnific(MAG.page + 1);
+async function chercherMagnific(page) {
+  const g = $("#mag-grille");
+  if (page === 1) g.innerHTML = "";
+  $("#mag-info").textContent = "Recherche en cours…"; $("#mag-plus").style.display = "none";
+  try {
+    const r = await serveur("magnific.search", { term: MAG.terme, kind: MAG.kind, page });
+    MAG.page = r.page; MAG.dernier = r.dernierePage;
+    r.items.forEach(it => {
+      if (!it.vignette) return;
+      const f = document.createElement("figure");
+      f.title = it.titre;
+      f.innerHTML = `<img loading="lazy" referrerpolicy="no-referrer" alt="">${it.premium ? '<span class="prem">Premium</span>' : ""}`;
+      f.querySelector("img").src = it.vignette;
+      f.onclick = () => prendreMagnific(it);
+      g.appendChild(f);
+    });
+    $("#mag-info").textContent = g.children.length ? "Touche une image pour l'ajouter à l'écran." : "Aucun résultat. Essaie un autre mot (ou en anglais).";
+    $("#mag-plus").style.display = MAG.page < MAG.dernier ? "" : "none";
+  } catch (err) { $("#mag-info").textContent = "Recherche impossible : " + err.message; }
+}
+async function prendreMagnific(it) {
+  attente("Téléchargement depuis Magnific…");
+  try {
+    const r = await serveur("magnific.get", { id: it.id, kind: it.kind });
+    const brut = `data:${r.mime};base64,${r.data}`;
+    const src = await reduireSrc(brut, /png|webp/.test(r.mime));
+    const im = await charger(src);
+    const l = it.kind === "icon" ? 420 : Math.min(860, im.width);
+    ajouter({ type: "image", src, src0: src, l, x: W / 2, y: H / 2, rot: 0, opacite: 1, nom: (it.titre || "Magnific").slice(0, 24) });
+    fermerFenetre("f-magnific");
+    toast("Ajouté. Tu peux le déplacer, l'agrandir ou le détourer.");
+  } catch (err) { toast("Téléchargement impossible : " + err.message); }
+  attente();
+}
+/** Réduit une image (data URL) à 1600 px maximum. */
+function reduireSrc(src, transparent) {
+  return new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      ok(transparent ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.9));
+    };
+    im.onerror = ko; im.src = src;
+  });
+}
+
 // Fond
 $("#o-fond").onclick = () => {
   const f = projet.fond;
@@ -710,7 +803,7 @@ if (PONT) ouvrir(PONT.charger(), PONT.imageActuelle());
 else {
   window.addEventListener("message", e => {
     const m = e.data; if (!m || m.type !== "vo360-editeur") return;
-    if (m.action === "projet") ouvrir(m.projet, m.image);
+    if (m.action === "projet") { if (m.acces) ACCES = m.acces; ouvrir(m.projet, m.image); }
     if (m.action === "erreur") { attente(); toast(m.message); }
   });
   if (parent !== window) parent.postMessage({ type: "vo360-editeur", action: "pret" }, "*");

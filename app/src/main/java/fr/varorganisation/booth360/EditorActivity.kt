@@ -135,6 +135,12 @@ class EditorActivity : AppCompatActivity() {
         @JavascriptInterface
         fun fermer() = runOnUiThread { finish() }
 
+        /** Adresse du serveur et code secret : la page s'en sert pour la banque d'images Magnific. */
+        @JavascriptInterface
+        fun acces(): String = JSONObject().apply {
+            put("url", Store.apiUrl(this@EditorActivity)); put("secret", Store.apiSecret(this@EditorActivity))
+        }.toString()
+
         /** Détourage automatique : renvoie l'image sans fond à la page (detourResultat). */
         @JavascriptInterface
         fun detourer(id: String, dataUrl: String) {

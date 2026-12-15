@@ -101,6 +101,10 @@ function doPost(e) {
       return json_({ ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
     }
 
+    // ---------- Banque d'images Magnific (clé dans la propriété MAGNIFIC_KEY) ----------
+    if (p.action === 'magnific.search') return json_(magnificSearch_(p));
+    if (p.action === 'magnific.get') return json_(magnificGet_(p));
+
     return json_({ ok: false, error: 'action inconnue' });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
@@ -385,4 +389,107 @@ function autoriser() {
   });
   MailApp.getRemainingDailyQuota();
   Logger.log('OK, dossier ' + ROOT_NAME + ' prêt. SECRET réglé : ' + (secret_() ? 'oui' : 'NON'));
+}
+
+// ======================= Magnific (banque d'images) =======================
+var MAGNIFIC_API = 'https://api.magnific.com';
+
+function magnificKey_() {
+  var k = PropertiesService.getScriptProperties().getProperty('MAGNIFIC_KEY');
+  if (!k) throw new Error('Clé Magnific absente : ajoute la propriété MAGNIFIC_KEY dans les paramètres du projet Apps Script.');
+  return String(k).trim();
+}
+
+function magnificFetch_(chemin) {
+  var r = UrlFetchApp.fetch(MAGNIFIC_API + chemin, {
+    headers: { 'x-magnific-api-key': magnificKey_(), 'Accept-Language': 'fr-FR', Accept: 'application/json' },
+    muteHttpExceptions: true
+  });
+  var code = r.getResponseCode(), txt = r.getContentText();
+  if (code === 401 || code === 403) throw new Error('Magnific refuse la clé ou ce contenu (' + code + '). Vérifie ta clé et ton abonnement.');
+  if (code === 429) throw new Error('Trop de demandes à Magnific pour le moment (limite du jour ?). Réessaie plus tard.');
+  if (code !== 200) throw new Error('Magnific ' + code + ' : ' + txt.slice(0, 200));
+  return JSON.parse(txt);
+}
+
+/** p.term, p.kind = vector | photo | icon, p.page */
+function magnificSearch_(p) {
+  var term = String(p.term || '').trim();
+  if (!term) return { ok: false, error: 'mot recherché vide' };
+  var page = Math.max(1, Math.min(100, Number(p.page) || 1));
+  var q = '?term=' + encodeURIComponent(term) + '&page=' + page;
+  var items = [], last = 1;
+  if (p.kind === 'icon') {
+    var j = magnificFetch_('/v1/icons' + q + '&per_page=40&thumbnail_size=256');
+    (j.data || []).forEach(function (x) {
+      var th = (x.thumbnails || [])[0] || {};
+      items.push({ id: x.id, kind: 'icon', titre: x.name || '', vignette: th.url || '', premium: x.free_svg === false });
+    });
+    last = ((j.meta || {}).pagination || {}).last_page || 1;
+  } else {
+    var type = p.kind === 'photo' ? 'photo' : 'vector';
+    var j2 = magnificFetch_('/v1/resources' + q + '&limit=40&filters[content_type][' + type + ']=1');
+    (j2.data || []).forEach(function (x) {
+      var lic = (x.licenses || []).map(function (l) { return l.type; });
+      items.push({ id: x.id, kind: type, titre: x.title || '', vignette: ((x.image || {}).source || {}).url || '', premium: lic.indexOf('premium') >= 0 });
+    });
+    var m = j2.meta || {};
+    last = m.last_page || (m.pagination || {}).last_page || 1;
+  }
+  return { ok: true, items: items, page: page, dernierePage: last };
+}
+
+/** Télécharge un visuel et le renvoie en base64 (PNG ou JPG utilisable dans l'éditeur). */
+function magnificGet_(p) {
+  var id = String(p.id || '').replace(/[^0-9]/g, '');
+  if (!id) return { ok: false, error: 'identifiant manquant' };
+  var url;
+  if (p.kind === 'icon') {
+    url = lienMagnific_(magnificFetch_('/v1/icons/' + id + '/download?format=png&png_size=512'));
+  } else if (p.kind === 'photo') {
+    url = lienMagnific_(magnificFetch_('/v1/resources/' + id + '/download?image_size=large'));
+  } else {
+    // Dessin vectoriel : on essaie d'abord un PNG (fond transparent), sinon le fichier normal
+    try { url = lienMagnific_(magnificFetch_('/v1/resources/' + id + '/download/png')); } catch (e) { url = null; }
+    if (!url) url = lienMagnific_(magnificFetch_('/v1/resources/' + id + '/download'));
+  }
+  if (!url) return { ok: false, error: 'Magnific n\'a pas donné de lien de téléchargement' };
+  var blob = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true }).getBlob();
+  var image = imageDepuis_(blob, url);
+  if (!image) return { ok: false, error: 'Ce visuel n\'existe qu\'en format de logiciel de dessin (AI/EPS), pas utilisable ici. Choisis-en un autre.' };
+  if (image.getBytes().length > 15 * 1024 * 1024) return { ok: false, error: 'image trop lourde' };
+  return { ok: true, mime: image.getContentType(), data: Utilities.base64Encode(image.getBytes()) };
+}
+
+function lienMagnific_(j) {
+  var d = j && j.data;
+  if (Array.isArray(d)) d = d[0];
+  if (!d) return null;
+  return d.signed_url || d.url || null;
+}
+
+/** Garde une image PNG/JPG : directement, ou la plus grande trouvée dans un zip. */
+function imageDepuis_(blob, url) {
+  var nom = String(url).split('?')[0].toLowerCase();
+  var type = String(blob.getContentType() || '').toLowerCase();
+  if (/image\/(png|jpe?g|webp)/.test(type) || /\.(png|jpe?g|webp)$/.test(nom)) {
+    if (!/image\//.test(type)) blob.setContentType(/\.png$/.test(nom) ? 'image/png' : 'image/jpeg');
+    return blob;
+  }
+  if (/zip/.test(type) || /\.zip$/.test(nom)) {
+    blob.setContentType('application/zip');
+    var meilleur = null, taille = 0, pngVu = false;
+    Utilities.unzip(blob).forEach(function (f) {
+      var n = String(f.getName()).toLowerCase(), t = f.getBytes().length;
+      var png = /\.png$/.test(n), jpg = /\.jpe?g$/.test(n);
+      if (!png && !jpg) return;
+      // un PNG (transparent) passe avant un JPG
+      if ((png && !pngVu) || (png === pngVu && t > taille)) {
+        meilleur = f; taille = t; if (png) pngVu = true;
+        f.setContentType(png ? 'image/png' : 'image/jpeg');
+      }
+    });
+    return meilleur;
+  }
+  return null;
 }

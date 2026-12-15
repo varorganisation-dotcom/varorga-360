@@ -651,7 +651,7 @@ function ouvrirEditeur(champ) {
         if (pid) projet = texteB64((await appel("asset.get", { fileId: pid })).data);
         else if (courant[champ + "Id"]) { const r = await appel("asset.get", { fileId: courant[champ + "Id"] }); image = `data:${r.mime};base64,${r.data}`; }
       } catch (err) { toast("Projet précédent illisible : " + err.message); }
-      envoyer({ action: "projet", projet, image });
+      envoyer({ action: "projet", projet, image, acces: { url: API, session } });
     }
     if (m.action === "fermer") { z.classList.remove("ouvert"); z.innerHTML = ""; window.onmessage = null; }
     if (m.action === "enregistrer") {
